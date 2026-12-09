@@ -1,0 +1,1638 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "杵韵·轻养 HTTP 联调契约",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/v1"
+    }
+  ],
+  "security": [
+    {
+      "deviceCookie": []
+    },
+    {
+      "nativeBearer": []
+    }
+  ],
+  "paths": {
+    "/devices": {
+      "post": {
+        "operationId": "createDevice",
+        "summary": "创建设备身份",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDevice"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "创建设备身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Web 客户端使用 HttpOnly Cookie，受信原生客户端可接收 access_token。"
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listDevices",
+        "summary": "列出同档案设备",
+        "responses": {
+          "200": {
+            "description": "列出同档案设备",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pairings": {
+      "post": {
+        "operationId": "issuePair",
+        "summary": "生成一次性配对码",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "生成一次性配对码",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pair"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pairings/redeem": {
+      "post": {
+        "operationId": "redeemPair",
+        "summary": "确认切换档案并更新设备凭证",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Redeem"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "确认切换档案并更新设备凭证",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Web 客户端使用 HttpOnly Cookie，受信原生客户端可接收 access_token。"
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observations": {
+      "post": {
+        "operationId": "upsertObservation",
+        "summary": "按来源键保存观察摘要",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Observation"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按来源键保存观察摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recommendations": {
+      "post": {
+        "operationId": "recommend",
+        "summary": "校准并分流到候选、追问、停止或跳过",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Calibration"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "校准并分流到候选、追问、停止或跳过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions": {
+      "post": {
+        "operationId": "createSession",
+        "summary": "选择方案创建练习",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSession"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "选择方案创建练习",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/active": {
+      "get": {
+        "operationId": "getActive",
+        "summary": "读取活动练习，无活动返回 null",
+        "responses": {
+          "200": {
+            "description": "读取活动练习，无活动返回 null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Session"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "获取本档案会话快照",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "获取本档案会话快照",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/commands": {
+      "post": {
+        "operationId": "applyCommand",
+        "summary": "事务处理命令与转移",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "事务处理命令与转移",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/feedback": {
+      "put": {
+        "operationId": "saveFeedback",
+        "summary": "更新单一会话的自评",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Feedback"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新单一会话的自评",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/rtc-token": {
+      "post": {
+        "operationId": "getRtcToken",
+        "summary": "为授权的媒体轨道签发房间票据",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtcRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "为授权的媒体轨道签发房间票据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtcToken"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/timeline": {
+      "get": {
+        "operationId": "getTimeline",
+        "summary": "按本地日期查询时间线",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "timezone",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按本地日期查询时间线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimelineItem"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preferences": {
+      "get": {
+        "operationId": "getPrefs",
+        "summary": "获取偏好",
+        "responses": {
+          "200": {
+            "description": "获取偏好",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prefs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePrefs",
+        "summary": "更新指定的偏好字段",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Prefs"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新指定的偏好字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prefs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile": {
+      "delete": {
+        "operationId": "clearProfile",
+        "summary": "清除档案并撤销设备与房间",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "清除档案并撤销设备与房间"
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "subscribe",
+        "summary": "订阅同档案更新事件",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "订阅同档案更新事件",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "id: 104\nevent: session.changed\ndata: {\"id\":\"s1\",\"revision\":4}\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "deviceCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "cy_device"
+      },
+      "nativeBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Plan": {
+        "type": "string",
+        "enum": [
+          "quiet_rest",
+          "unwind",
+          "palm_break"
+        ]
+      },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "silent",
+          "voice",
+          "local_camera",
+          "shared_video"
+        ]
+      },
+      "State": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "running",
+          "paused",
+          "completed",
+          "stopped",
+          "safety_stopped"
+        ]
+      },
+      "ProfileMode": {
+        "type": "string",
+        "enum": [
+          "real",
+          "demo"
+        ]
+      },
+      "Rating": {
+        "type": "string",
+        "enum": [
+          "better",
+          "neutral",
+          "no_change",
+          "skipped"
+        ]
+      },
+      "DeviceType": {
+        "type": "string",
+        "enum": [
+          "pc_web",
+          "mobile_web",
+          "android"
+        ]
+      },
+      "NewDevice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "profile_mode": {
+            "$ref": "#/components/schemas/ProfileMode"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "profile_mode"
+        ],
+        "additionalProperties": false
+      },
+      "Device": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "$ref": "#/components/schemas/DeviceType"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "Identity": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/Device"
+          },
+          "profile_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile_mode": {
+            "$ref": "#/components/schemas/ProfileMode"
+          },
+          "csrf_token": {
+            "type": "string"
+          },
+          "access_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "profile_id",
+          "profile_mode"
+        ],
+        "additionalProperties": false
+      },
+      "Pair": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "Redeem": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_switch": {
+            "const": true
+          }
+        },
+        "required": [
+          "token",
+          "confirm_switch"
+        ],
+        "additionalProperties": false
+      },
+      "Observation": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sleep_min",
+              "heart_avg",
+              "steps",
+              "focus_min"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "min",
+              "bpm",
+              "count"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "health_connect",
+              "pc_timer",
+              "self_report",
+              "simulated"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recording_method": {
+            "type": "string",
+            "enum": [
+              "device",
+              "manual",
+              "unknown"
+            ]
+          },
+          "quality_note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "unit",
+          "start",
+          "end",
+          "source",
+          "origin",
+          "source_key"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "sleep_min"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "min"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "focus_min"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "min"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "heart_avg"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "bpm"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "steps"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "count"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Calibration": {
+        "type": "object",
+        "properties": {
+          "feelings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "neck",
+                "eyes",
+                "tired",
+                "tense"
+              ]
+            }
+          },
+          "scene": {
+            "type": "string",
+            "enum": [
+              "library",
+              "dorm",
+              "bedside",
+              "other",
+              "unknown"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "none",
+              "cap",
+              "knuckle",
+              "palm",
+              "wooden_tool",
+              "unknown"
+            ]
+          },
+          "sound_ok": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ]
+          },
+          "turn": {
+            "enum": [
+              1,
+              2
+            ],
+            "type": "integer"
+          },
+          "utterance": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "skip": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "feelings",
+          "scene",
+          "tool",
+          "sound_ok",
+          "turn"
+        ],
+        "additionalProperties": false
+      },
+      "Choice": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "title": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mode"
+            }
+          }
+        },
+        "required": [
+          "plan_id",
+          "title",
+          "reason",
+          "modes"
+        ],
+        "additionalProperties": false
+      },
+      "Recommendation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "choices",
+              "clarify",
+              "stop",
+              "skip"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "maxItems": 3
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "message",
+          "choices",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "choices"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "choices": {
+                  "minItems": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "choices": {
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        ]
+      },
+      "NewSession": {
+        "type": "object",
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "plan_id",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "owner_device": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180000
+          },
+          "running_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "catalog_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "mode",
+          "state",
+          "owner_device",
+          "revision",
+          "elapsed_ms",
+          "running_since",
+          "catalog_version",
+          "server_time"
+        ],
+        "additionalProperties": false
+      },
+      "Command": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "pause",
+              "resume",
+              "handoff",
+              "finish",
+              "stop",
+              "risk_stop",
+              "heartbeat"
+            ]
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_device_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180000
+          }
+        },
+        "required": [
+          "action",
+          "expected_revision"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "handoff"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "target_device_id"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "heartbeat"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "elapsed_ms"
+              ]
+            }
+          }
+        ]
+      },
+      "Feedback": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/Rating"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "additionalProperties": false
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "Prefs": {
+        "type": "object",
+        "properties": {
+          "dnd_enabled": {
+            "type": "boolean"
+          },
+          "dnd_start": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "dnd_end": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "haptics": {
+            "type": "boolean"
+          },
+          "culture_cards": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "RtcRequest": {
+        "type": "object",
+        "properties": {
+          "audio_consent": {
+            "type": "boolean"
+          },
+          "video_consent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "audio_consent",
+          "video_consent"
+        ],
+        "additionalProperties": false
+      },
+      "RtcToken": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "token",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "TimelineItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "observation",
+              "session",
+              "feedback"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile_mode": {
+            "$ref": "#/components/schemas/ProfileMode"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/Observation"
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/Rating"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "at",
+          "profile_mode"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}
