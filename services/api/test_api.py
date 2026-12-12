@@ -1,0 +1,199 @@
+"""Exercise the ASGI app with isolated databases and independent device cookies."""
+import os
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from unittest.mock import patch
+from uuid import uuid4
+
+import jwt
+from fastapi.testclient import TestClient
+
+from services.api.database import transaction
+from services.api.main import app, next_events
+from services.api.sessions import expire_leases
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        env = patch.dict(os.environ, {
+            "CHUEASE_DB": os.path.join(temp.name, "test.db"),
+            "DEMO_ENABLED": "1", "PUBLIC_ORIGIN": "http://testserver",
+            "LIVEKIT_URL": "", "LIVEKIT_API_KEY": "", "LIVEKIT_API_SECRET": "",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        self.pc, self.actor = self.register("pc_web")
+
+    def register(self, kind, mode="real"):
+        client = self.enterContext(TestClient(app))
+        actor = self.write("/devices", {"name": kind, "type": kind, "profile_mode": mode},
+                           client=client, status=201)
+        client.headers["X-CSRF-Token"] = actor["csrf_token"]
+        return client, actor
+
+    def write(self, path, data=None, *, client=None, method="POST", key=None, status=200):
+        response = (client or self.pc).request(method, "/v1" + path, json=data,
+                                               headers={"Idempotency-Key": key or uuid4().hex})
+        self.assertEqual(response.status_code, status, response.text)
+        return response.json() if status != 204 else None
+
+    def recommend(self, **extras):
+        data = {"feelings": [], "scene": "unknown", "turn": 1, "sound_ok": "yes", "tool": "none"}
+        return self.write("/recommendations", data | extras)
+
+    def create(self, plan="taiji_cloud", mode="silent"):
+        rec = self.recommend(preferred_plan=plan)
+        return self.write("/sessions", {"recommendation_id": rec["id"], "plan_id": plan, "mode": mode},
+                          status=201)
+
+    def command(self, session, action, client=None, status=200, **args):
+        return self.write("/sessions/" + session["id"] + "/commands",
+                          {"action": action, "expected_revision": session["revision"], **args},
+                          client=client, status=status)
+
+    def test_three_routes_and_fallbacks(self):
+        self.assertEqual(self.recommend(utterance="想试试太极云手")["choices"][0]["plan_id"], "taiji_cloud")
+        self.assertEqual(self.recommend(utterance="我想学八段锦")["choices"][0]["plan_id"], "baduanjin_lift")
+        small = self.recommend(utterance="图书馆不便大动作，只有笔帽")
+        self.assertEqual([c["plan_id"] for c in small["choices"]], ["chu_rhythm", "quiet_rest"])
+        for route, plan in [("chu", "chu_rhythm"), ("taiji", "taiji_cloud"), ("baduanjin", "baduanjin_lift")]:
+            result = self.recommend(route=route, space="seat")
+            self.assertEqual(result["choices"][0]["plan_id"], plan)
+            self.assertEqual(len(result["choices"]), 3)
+            self.assertEqual(self.command(self.create(plan), "stop")["state"], "stopped")
+        bed = self.recommend(scene="bedside", sound_ok="no")
+        self.assertEqual({c["plan_id"] for c in bed["choices"]}, {"quiet_rest", "unwind"})
+        self.assertTrue(all(c["modes"] == ["silent"] for c in bed["choices"]))
+        self.write("/sessions", {"recommendation_id": bed["id"], "plan_id": "palm_break", "mode": "silent"},
+                   status=403)
+        self.assertEqual(self.recommend(utterance="我没有头晕，是室友头晕")["decision"], "clarify")
+        self.assertEqual(self.recommend(skip=True)["decision"], "skip")
+
+    def test_pairing_handoff_risk_and_clear(self):
+        phone, _ = self.register("mobile_web")
+        session = self.command(self.create(), "start")
+        self.assertEqual(phone.get("/v1/sessions/" + session["id"]).status_code, 404)
+        token = self.write("/pairings", status=201, key="issue")["token"]
+        request = {"token": token, "confirm_switch": True}
+        actor = self.write("/pairings/redeem", request, client=phone)
+        self.write("/pairings/redeem", request, client=phone, status=410)
+        self.write("/pairings", key="issue", status=410)
+        self.assertEqual(actor["profile_id"], self.actor["profile_id"])
+        self.assertEqual(len(self.pc.get("/v1/devices").json()), 2)
+        moved = self.command(session, "handoff", target_device_id=actor["device"]["id"])
+        self.assertEqual(moved["state"], "paused")
+        self.command(moved, "resume", status=403)
+        self.command(moved, "resume", client=phone)
+        self.assertEqual(self.command(session, "risk_stop")["state"], "safety_stopped")
+        self.assertEqual(self.command(session, "resume")["state"], "safety_stopped")
+        self.write(f"/sessions/{session['id']}/feedback", {"rating": "better"}, method="PUT", status=409)
+        cookie = phone.cookies["cy_device"]
+        self.write("/profile", method="DELETE", status=204)
+        self.assertEqual(phone.get("/v1/me").status_code, 401)
+        self.assertIsNone(next_events(cookie, actor["profile_id"], 0))
+        with transaction() as db:
+            for table in ("profiles", "events", "commands", "sessions", "devices", "feedback", "recommendations"):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+
+    def test_immediate_interruption_revokes_recommendations(self):
+        pending = self.recommend()
+        current = self.command(self.create(), "start")
+        result = self.recommend(utterance="没有发烧，但我突然一侧手臂无力", skip=True)
+        self.assertEqual(result["decision"], "stop")
+        self.assertEqual(result["choices"], [])
+        self.assertIn("急救", result["message"])
+        self.assertEqual(self.pc.get("/v1/sessions/" + current["id"]).json()["state"], "safety_stopped")
+        self.write("/sessions", {"recommendation_id": pending["id"], "plan_id": "taiji_cloud",
+                                "mode": "silent"}, status=410)
+
+    def test_progress_and_feedback_are_server_authoritative(self):
+        ready = self.create()
+        running = self.command(ready, "start")
+        self.command(ready, "start", status=409)
+        tick = self.command(running, "heartbeat", elapsed_ms=180000)
+        self.assertLess(tick["elapsed_ms"], 9000)
+        self.command(tick, "finish", status=409)
+        with transaction(write=True) as db:
+            db.execute("UPDATE sessions SET elapsed_ms=179000, running_since=running_since-2 WHERE id=?",
+                       (ready["id"],))
+        final = self.command(tick, "finish")
+        self.assertEqual(final["state"], "completed")
+        self.assertEqual(final["elapsed_ms"], 180000)
+        path = f"/sessions/{ready['id']}/feedback"
+        for _ in range(2):
+            self.write(path, {"rating": "better"}, method="PUT")
+        result = self.pc.get("/v1/insights").json()
+        self.assertEqual((result["completed"], result["positive_7d"], result["minutes"]), (1, 1, 3))
+        self.write(path, {"rating": "neutral"}, method="PUT")
+        self.assertEqual(self.pc.get("/v1/insights").json()["positive_7d"], 0)
+        self.assertIsNone(self.pc.get("/v1/sessions/active").json())
+
+    def test_heartbeat_expiry(self):
+        running = self.command(self.create(), "start")
+        with transaction(write=True) as db:
+            db.execute("UPDATE sessions SET running_since=running_since-15, elapsed_ms=45000 WHERE id=?",
+                       (running["id"],))
+        expire_leases()
+        paused = self.pc.get("/v1/sessions/active").json()
+        self.assertEqual((paused["state"], paused["elapsed_ms"]), ("paused", 45000))
+
+    def test_concurrent_browser_startup_and_single_active_session(self):
+        paths = ["/v1/preferences", "/v1/insights", "/v1/sessions/active", "/v1/me"] * 4
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            self.assertTrue(all(r.status_code == 200 for r in pool.map(self.pc.get, paths)))
+            rec = self.recommend()
+            payload = {"recommendation_id": rec["id"], "plan_id": "chu_rhythm", "mode": "silent"}
+            attempts = [
+                pool.submit(self.pc.post, "/v1/sessions", json=payload, headers={"Idempotency-Key": key})
+                for key in ("first", "second")
+            ]
+            self.assertEqual(sorted(job.result().status_code for job in attempts), [201, 409])
+
+    def test_privacy_sources_idempotency_and_preferences(self):
+        now = datetime.now(UTC)
+        record = {"kind": "steps", "value": 0, "unit": "count", "start": now.isoformat(),
+                  "end": now.isoformat(), "source": "self_report", "origin": "web", "source_key": "daily"}
+        self.write("/observations", record | {"source": "simulated"}, status=403)
+        self.write("/observations", record | {"unit": "min"}, status=422)
+        first = self.write("/observations", record, key="one")
+        self.assertEqual(first, self.write("/observations", record, key="one"))
+        self.write("/observations", record | {"value": 3}, key="one", status=409)
+        self.assertEqual(first, self.write("/observations", record | {"value": 3}))
+        history = self.pc.get("/v1/timeline", params={"date": now.date().isoformat(), "timezone": "UTC"})
+        self.assertEqual(len(history.json()), 1)
+        self.assertEqual(history.json()[0]["observation"]["value"], 3)
+        self.write("/preferences", {"dnd_start": "22:45"}, method="PUT")
+        prefs = self.write("/preferences", {"haptics": True}, method="PUT")
+        self.assertEqual(prefs["dnd_start"], "22:45")
+        self.assertTrue(prefs["haptics"])
+        self.pc.headers["X-CSRF-Token"] = "invalid"
+        self.write("/preferences", {"haptics": False}, method="PUT", status=403)
+        self.assertTrue(self.pc.get("/v1/preferences").json()["haptics"])
+
+    def test_native_bearer_and_rtc_scope(self):
+        android, native = self.register("android")
+        android.headers["Authorization"] = "Bearer " + native["access_token"]
+        android.headers.pop("X-CSRF-Token")
+        self.assertEqual(android.get("/v1/me").json()["profile_id"], native["profile_id"])
+        self.write("/preferences", {"haptics": True}, client=android, method="PUT")
+        exercise = self.command(self.create(mode="voice"), "start")
+        path = f"/sessions/{exercise['id']}/rtc-token"
+        consent = {"audio_consent": True, "video_consent": False}
+        self.write(path, consent, status=503)
+        secret = "x" * 32
+        with patch.dict(os.environ, LIVEKIT_URL="wss://example.org", LIVEKIT_API_KEY="test",
+                        LIVEKIT_API_SECRET=secret):
+            self.write(path, consent | {"video_consent": True}, status=403)
+            token = self.write(path, consent)["token"]
+            claims = jwt.decode(token, secret, algorithms=["HS256"])
+            self.assertEqual(claims["video"]["canPublishSources"], ["microphone"])
+            self.assertFalse(claims["video"]["canPublishData"])
+            self.assertEqual(claims["video"]["room"], "chuease-" + exercise["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()

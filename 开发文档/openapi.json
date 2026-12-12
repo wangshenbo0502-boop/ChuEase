@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "杵韵·轻养 HTTP 联调契约",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "servers": [
     {
@@ -855,6 +855,72 @@
           }
         }
       }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "恢复当前设备身份和写令牌",
+        "responses": {
+          "200": {
+            "description": "恢复当前设备身份和写令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/insights": {
+      "get": {
+        "operationId": "getInsights",
+        "summary": "读取本周练习和最近七日正反馈",
+        "responses": {
+          "200": {
+            "description": "读取本周练习和最近七日正反馈",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Insights"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "timezone",
+            "schema": {
+              "type": "string",
+              "default": "Asia/Shanghai"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -873,10 +939,14 @@
       "Plan": {
         "type": "string",
         "enum": [
+          "chu_rhythm",
+          "taiji_cloud",
+          "baduanjin_lift",
           "quiet_rest",
           "unwind",
           "palm_break"
-        ]
+        ],
+        "description": "前三项依次为杵针轻养、太极轻养和八段锦轻养。palm_break 仅保留标识，未发布。"
       },
       "Mode": {
         "type": "string",
@@ -1085,7 +1155,8 @@
             ]
           },
           "quality_note": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240
           }
         },
         "required": [
@@ -1223,6 +1294,28 @@
           },
           "skip": {
             "type": "boolean"
+          },
+          "route": {
+            "type": "string",
+            "enum": [
+              "chu",
+              "taiji",
+              "baduanjin",
+              "any"
+            ],
+            "default": "any"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "seat",
+              "standing",
+              "unknown"
+            ],
+            "default": "unknown"
+          },
+          "preferred_plan": {
+            "$ref": "#/components/schemas/Plan"
           }
         },
         "required": [
@@ -1601,6 +1694,11 @@
           },
           "rating": {
             "$ref": "#/components/schemas/Rating"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180000
           }
         },
         "required": [
@@ -1632,6 +1730,37 @@
           "request_id"
         ],
         "additionalProperties": false
+      },
+      "Insights": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "positive_7d": {
+            "type": "integer"
+          },
+          "by_plan": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "sessions",
+          "completed",
+          "minutes",
+          "positive_7d",
+          "by_plan"
+        ]
       }
     }
   }
