@@ -33,6 +33,7 @@ npm.cmd --prefix apps/web run build
 
 - [前端与媒体](apps/web/src/)负责页面、练习控制、浏览器语音、可选振动、手部预览和素材播放器。相机须通过可信 HTTPS 或 localhost 访问。构建脚本将模型和 WASM 放在本地，模型下载受限时见运行说明。
 - [业务 API](services/api/)负责推荐、设备配对、进度、停止、数据隔离与自评。[HTTP 契约](开发文档/openapi.json)含 19 个操作。运行 `python -m unittest services.api.test_api -v` 可用隔离数据库回归。
+- [双端浏览器回归](apps/web/tests/flows.mjs)用两个独立浏览器上下文验证三路线接续、复盘和异常回退。按[隔离验收说明](开发文档/07-开发迭代与验收.md#在本机复现双端回归)启动专用测试服务，运行 `npm.cmd --prefix apps/web run test:e2e -- --timed`。
 - [实时语音工作进程](services/coach/README.md)需另行配置 LiveKit、语音识别与合成服务。网页基础功能无需这些密钥。摄像头掌部参考区仅在本机处理。
 - [Android 健康同步端](apps/android/README.md)面向 Health Connect，需真实档案、受信任的 HTTPS 服务和用户授权。练习在手机浏览器中进行。
 - 项目方确认的白模可按[素材清单约定](开发文档/06-双端接入与素材接口.md)导入。当前随附的水墨插画仅作栏目封面。
