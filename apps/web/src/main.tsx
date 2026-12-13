@@ -37,6 +37,7 @@ import { Practice, isActive, pendingStop, send } from './Practice'
 import { Focus } from './Focus'
 import { Culture } from './Culture'
 import './style.css'
+import { LakeStage } from './scene/LakeStage'
 
 const navigation = [
   ['今日轻养', House],
@@ -44,7 +45,7 @@ const navigation = [
   ['轻养记录', NotebookTabs],
   ['文化小馆', BookOpen],
 ] as const
-const pages = ['today', 'focus', 'records', 'culture']
+const pages = ['today', 'focus', 'records', 'culture', 'lake']
 const pairToken = new URLSearchParams(location.hash.slice(1)).get('pair') || ''
 if (pairToken) history.replaceState(null, '', location.pathname + location.search)
 const pageFromHash = () => Math.max(0, pages.indexOf(location.hash.slice(1)))
@@ -132,6 +133,11 @@ function App() {
       setPage(pageFromHash())
       window.scrollTo(0, 0)
     }
+    const exitScene = (e: KeyboardEvent) => {
+      if (location.hash === '#lake' && e.key === 'Escape' && !document.querySelector('dialog[open]'))
+        location.hash = 'culture'
+    }
+    window.addEventListener('keydown', exitScene)
     window.addEventListener('hashchange', navigate)
     async function init() {
       const actor = await identify()
@@ -151,7 +157,10 @@ function App() {
         setModal('practice')
     }
     init().catch((e) => setFailure(describe(e)))
-    return () => window.removeEventListener('hashchange', navigate)
+    return () => {
+      window.removeEventListener('keydown', exitScene)
+      window.removeEventListener('hashchange', navigate)
+    }
   }, [])
   useEffect(() => {
     if (!user) return
@@ -223,7 +232,7 @@ function App() {
     hour < 5 ? '夜深了' : hour < 12 ? '上午好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
   return (
     <>
-      <header>
+      <header hidden={page === 4}>
         <div className="wrap bar">
           <a href="#today" className="brand">
             <span className="brand-mark">
@@ -345,9 +354,11 @@ function App() {
             recommend={showStory}
           />
         )}
+        {page === 4 && <LakeStage immersive inactive={!!modal} />}
         {page === 3 && (
           <>
             <HeaderText title="文化小馆" sub="读一件器物，看一式拳法，听一段导引歌诀。" />
+            {modal !== 'practice' && <LakeStage inactive={!!modal} />}
             <Cards open={showStory} culture />
           </>
         )}

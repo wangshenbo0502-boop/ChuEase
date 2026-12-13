@@ -9,6 +9,7 @@
     "prebuild": "node src/device/prepare-vision.mjs",
     "build": "tsc --noEmit && vite build",
     "bake:scene": "node scripts/bake-scene.mjs",
+    "test:scene": "node tests/scene.mjs",
     "test:e2e": "node tests/flows.mjs"
   },
   "dependencies": {

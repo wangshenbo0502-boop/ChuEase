@@ -32,6 +32,7 @@ import {
   stopCues,
 } from './device'
 import { Dialog } from './ui'
+import { LakeStage } from './scene/LakeStage'
 
 type Props = {
   session: Session
@@ -374,6 +375,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
       wide
     >
       <div className="practice">
+        {lesson.route !== 'any' && !camera && <LakeStage compact hold={!playing} />}
         <div className="time-left">{clock(Math.ceil((180000 - ms) / 1000))}</div>
         <div className="segments">
           {stages.map((start, i) => (
