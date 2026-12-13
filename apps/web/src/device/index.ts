@@ -1,13 +1,15 @@
+import type { Prefs } from '../model'
 export { HandPreview } from './HandPreview'
 
-export function speakCue(text: string, unavailable: () => void) {
+export function speakCue(text: string, unavailable: () => void, prefs: Prefs) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return unavailable()
   try {
     const voices = speechSynthesis.getVoices()
     // An empty list can also mean the browser is still loading its voices.
     if (voices.length && !voices.some((voice) => /^zh([-_]|$)/i.test(voice.lang))) return unavailable()
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'zh-CN'
+    utterance.lang = prefs.language
+    utterance.volume = prefs.voice_volume / 100
     utterance.rate = 0.89
     utterance.onerror = ({ error }) => {
       if (error !== 'canceled' && error !== 'interrupted') unavailable()

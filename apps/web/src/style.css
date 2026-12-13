@@ -1381,3 +1381,100 @@ textarea {
   .entry { gap: 12px; }
   .record-tools { gap: 10px; }
 }
+
+.settings h3, .profile-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings h3 {
+  margin: 22px 0 6px;
+  color: #275d4b;
+  font-size: 1.04rem;
+}
+.profile-card {
+  padding: 18px 18px 0;
+  border-radius: 18px;
+  background: #eef3eb;
+}
+.profile-name > svg {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border-radius: 50%;
+  background: #fffefb;
+  flex: none;
+}
+.profile-name strong {
+  overflow-wrap: anywhere;
+}
+.profile-name small, .settings section > small {
+  display: block;
+  margin: 6px 0;
+  line-height: 1.55;
+}
+.profile-card .options {
+  margin: 12px 0 4px;
+}
+.profile-card .options button {
+  flex: 1;
+  padding: 9px 12px;
+  min-height: 42px;
+}
+.profile-card button.line {
+  border-bottom: none;
+  width: 100%;
+}
+.settings .line {
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+.settings select {
+  margin: 0;
+  width: auto;
+  padding: 8px;
+}
+.settings .volume input {
+  margin: 0;
+  padding: 0;
+  min-width: 60px;
+  flex: 1;
+  accent-color: var(--green);
+}
+.settings .volume label { margin: 0; }
+.settings .remove {
+  color: #a14432;
+  margin: 18px 0 8px;
+}
+.settings footer {
+  position: sticky;
+  bottom: -1px;
+  background: #fffefb;
+  padding: 12px 0;
+}
+.settings footer button { margin: 0; }
+.account-form .actions {
+  margin-top: 22px;
+}
+.account-form .actions button {
+  padding: 12px 20px;
+}
+
+@media (max-width: 480px) {
+  .focus-panel .time-left.long-time { font-size: min(14vw, 4.5rem); }
+  .duration-picker .options {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 5px;
+  }
+  .duration-picker .selector {
+    font-size: .86rem;
+    padding: 8px 6px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 350px) {
+  .profile-card { padding: 14px 12px 0; }
+  .profile-card .options button { padding-inline: 6px; }
+  .duration-picker .selector { padding-inline: 4px; }
+}

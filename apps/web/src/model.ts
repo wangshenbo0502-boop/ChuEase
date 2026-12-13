@@ -100,6 +100,7 @@ export const ratings = { better: '轻松多了', neutral: '一般', no_change: '
 export type Rating = keyof typeof ratings
 export type Device = { id: string; name: string; type: string }
 export type Identity = {
+  username: string | null
   device: Device
   profile_mode: 'real' | 'demo'
   profile_id: string
@@ -124,6 +125,9 @@ export type Session = {
   server_time: string
 }
 export type Prefs = {
+  guidance: 'silent' | 'voice'
+  voice_volume: number
+  language: 'zh-CN' | 'zh-TW'
   dnd_enabled: boolean
   dnd_start: string
   dnd_end: string

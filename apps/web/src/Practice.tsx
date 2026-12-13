@@ -242,12 +242,12 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
           setVoice(false)
           setNotice('此设备无法播报中文，请查看字幕。')
         }
-      })
+      }, prefs)
     return () => {
       current = false
       window.speechSynthesis?.cancel()
     }
-  }, [playing, stage, voice, calling])
+  }, [playing, stage, voice, calling, prefs.voice_volume, prefs.language])
   useEffect(() => {
     if (!playing || interrupted.current || !prefs.haptics) return
     if (!pulseCue()) setNotice('当前设备不支持震动，请按字幕节奏练习。')

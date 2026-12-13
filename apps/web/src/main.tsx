@@ -28,7 +28,9 @@ import {
   type Insights,
 } from './model'
 import { Cards, Dialog, HeaderText } from './ui'
-import { Settings, Pairing } from './Account'
+import { Pairing } from './Account'
+import { Settings } from './Settings'
+import { useLanguage } from './language'
 import { Records } from './Records'
 import { Setup } from './Setup'
 import { Practice, isActive, pendingStop, send } from './Practice'
@@ -61,6 +63,8 @@ function App() {
   const [message, setMessage] = useState('')
   const [failure, setFailure] = useState('')
   const [token, setToken] = useState(pairToken)
+  useLanguage(prefs?.language)
+  const [focusPending, setFocusPending] = useState(false)
   const [focusTime, setFocusTime] = useState('')
   const sessionRef = useRef(session)
   sessionRef.current = session
@@ -157,6 +161,11 @@ function App() {
       void refresh().catch(handleError)
     }
     const config = () => request<Prefs>('/preferences').then(setPrefs).catch(handleError)
+    const identity = () => request<Identity>('/me').then((current) => {
+      if (current.profile_id !== user.profile_id) location.reload()
+      else if (current.username !== user.username) setUser(current)
+    }).catch(handleError)
+    stream.addEventListener('device.changed', identity)
     stream.addEventListener('session.changed', reload)
     stream.addEventListener('feedback.changed', reload)
     stream.addEventListener('observation.changed', reload)
@@ -170,7 +179,11 @@ function App() {
       stream.close()
       location.reload()
     })
-    stream.onopen = reload
+    stream.onopen = () => {
+      reload()
+      void identity()
+      void config()
+    }
     const timer = setInterval(() => {
       if (!document.hidden && stream.readyState !== EventSource.OPEN) reload()
     }, 5000)
@@ -317,6 +330,7 @@ function App() {
           free={!modal && !active}
           remind={() => setup()}
           onTime={setFocusTime}
+          onPending={setFocusPending}
           finished={() => {
             setMessage('专注已记录')
             void refresh().catch(handleError)
@@ -358,6 +372,7 @@ function App() {
       )}
       {modal === 'setup' && (
         <Setup
+          guidance={prefs.guidance}
           plan={plan}
           initial={feelings}
           close={close}
@@ -372,7 +387,10 @@ function App() {
           }}
         />
       )}
-      {modal === 'settings' && <Settings prefs={prefs} save={setPrefs} close={close} />}
+      {modal === 'settings' && (
+        <Settings user={user} pending={focusPending} prefs={prefs} save={setPrefs}
+          pair={() => setModal('pair')} close={close} />
+      )}
       {modal === 'pair' && (
         <Pairing
           user={user}

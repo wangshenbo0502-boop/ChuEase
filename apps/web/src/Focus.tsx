@@ -11,6 +11,7 @@ export function Focus({
   free,
   remind,
   onTime,
+  onPending,
   finished,
 }: {
   visible: boolean
@@ -18,6 +19,7 @@ export function Focus({
   prefs: Prefs
   free: boolean
   remind: () => void
+  onPending: (pending: boolean) => void
   onTime: (label: string) => void
   finished: () => void
 }) {
@@ -56,6 +58,7 @@ export function Focus({
       if (!begin.current) {
         if (!valid) return
         begin.current = Date.now()
+        onPending(true)
         setNext(threshold * 60)
       }
       setStart(performance.now())
@@ -80,6 +83,7 @@ export function Focus({
       })
       id.current = uniqueKey()
       begin.current = 0
+      onPending(false)
       setElapsed(0)
       setBase(0)
       setNext(Infinity)
@@ -111,7 +115,7 @@ export function Focus({
                 </button>
               ))}
             </div>
-            <div className="time-left">{clock(elapsed)}</div>
+            <div className={elapsed >= 6000 ? 'time-left long-time' : 'time-left'}>{clock(elapsed)}</div>
             <div className="duration-picker">
               <div className="reminder">
                 <Timer size={20} />

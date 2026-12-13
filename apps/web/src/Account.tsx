@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Laptop, Smartphone, RefreshCw, Trash2 } from 'lucide-react'
+import { Laptop, Smartphone, RefreshCw } from 'lucide-react'
 import { request, describe } from './api'
-import { type Device, type Identity, type Prefs, type Session } from './model'
+import { type Device, type Identity, type Session } from './model'
 import { Dialog } from './ui'
 import { send, isActive } from './Practice'
 
@@ -76,7 +76,7 @@ export function Pairing({
     <Dialog title={confirm ? '确认加入设备档案' : '连接设备'} close={close}>
       {confirm ? (
         <p className="note">
-          加入后，这台设备将切换到对方的档案，共享练习和健康记录。原档案不会合并。若本机是原档案的最后一台设备，原记录将被清除。
+          加入后，这台设备将切换到对方的档案，共享练习和健康记录。原档案不会合并。已注册账号可以重新登录找回。访客档案若没有其他设备，原记录将被清除。
         </p>
       ) : (
         <>
@@ -147,105 +147,6 @@ export function Pairing({
           {error}
         </p>
       )}
-    </Dialog>
-  )
-}
-
-export function Settings({
-  prefs,
-  close,
-  save,
-}: {
-  prefs: Prefs
-  close: () => void
-  save: (p: Prefs) => void
-}) {
-  const [form, setForm] = useState(prefs)
-  const [confirm, setConfirm] = useState(false)
-  const [error, setError] = useState('')
-  async function apply() {
-    try {
-      save(await request<Prefs>('/preferences', 'PUT', form))
-      close()
-    } catch (e) {
-      setError(describe(e))
-    }
-  }
-  async function clear() {
-    try {
-      await request('/profile', 'DELETE')
-      location.replace(location.pathname)
-    } catch (e) {
-      setError(describe(e))
-    }
-  }
-  return (
-    <Dialog title={confirm ? '清除所有项目记录？' : '轻养设置'} close={close}>
-      {confirm ? (
-        <>
-          <p>将结束当前练习并清除两端的专注、健康摘要、偏好、反馈与配对关系。此操作无法撤销。</p>
-          <div className="actions">
-            <button className="secondary" onClick={() => setConfirm(false)}>
-              取消
-            </button>
-            <button className="danger" onClick={clear}>
-              确认清档
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          {(
-            [
-              ['dnd_enabled', '上课 / 考试免打扰'],
-              ['haptics', '跟练时震动提示'],
-              ['culture_cards', '推荐文化故事'],
-            ] as const
-          ).map(([key, text]) => (
-            <div key={key}>
-              <label className="line">
-                {text}
-                <input
-                  type="checkbox"
-                  checked={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
-                />
-              </label>
-              {key === 'dnd_enabled' && form.dnd_enabled && (
-                <div className="actions">
-                  <label>
-                    从
-                    <input
-                      type="time"
-                      value={form.dnd_start}
-                      onChange={(e) => setForm({ ...form, dnd_start: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    至
-                    <input
-                      type="time"
-                      value={form.dnd_end}
-                      onChange={(e) => setForm({ ...form, dnd_end: e.target.value })}
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
-          ))}
-          <p className="note">
-            提醒使用 {form.timezone} 时区。起止时间相同时全天免打扰。震动取决于设备支持情况。
-          </p>
-          <button className="primary full" onClick={apply}>
-            保存设置
-          </button>
-          <button className="danger full" onClick={() => setConfirm(true)}>
-            <Trash2 size={18} />
-            清除项目记录
-          </button>
-        </>
-      )}
-      {error && <p className="error">{error}</p>}
     </Dialog>
   )
 }

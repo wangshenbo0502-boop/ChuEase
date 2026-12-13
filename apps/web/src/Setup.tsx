@@ -6,19 +6,20 @@ import { RecentSignals } from './Records'
 import { clock, lessons, moods, stages, type Plan, type Recommendation, type Session } from './model'
 
 type Props = {
+  guidance: 'silent' | 'voice'
   plan?: Plan
   initial: string[]
   close: () => void
   started: (s: Session) => void
 }
-export function Setup({ plan, initial, close, started }: Props) {
+export function Setup({ plan, guidance, initial, close, started }: Props) {
   const [feelings, setFeelings] = useState(initial)
   const [scene, setScene] = useState('unknown')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Recommendation>()
-  const [mode, setMode] = useState('silent')
+  const [mode, setMode] = useState(guidance)
   const [chosen, setChosen] = useState<Plan | undefined>(plan)
   const selected = chosen && lessons[chosen]
   const choice = result?.choices.find((x) => x.plan_id === chosen)

@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message)
   }
@@ -37,7 +38,7 @@ export async function request<T>(
     keepalive: method !== 'GET',
   })
   const data = res.status === 204 ? null : await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.message || '请求未完成，请稍后再试')
+  if (!res.ok) throw new ApiError(res.status, data?.message || '请求未完成，请稍后再试', data?.code)
   if (data?.csrf_token) csrf = data.csrf_token
   return data
 }
