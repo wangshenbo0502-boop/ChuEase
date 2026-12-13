@@ -443,8 +443,51 @@ async function reminders() {
   log('T08 模拟时钟跨夜、全天、关闭、延后和跳过通过')
 }
 
+async function stopLatency() {
+  const page = await device(390)
+  await page.addInitScript(() => {
+    const samples = []
+    let start, speech, pulse
+    window.stopSamples = samples
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('.practice > .danger')) {
+        start = performance.now()
+        speech = pulse = undefined
+      }
+    }, true)
+    speechSynthesis.getVoices = () => [{ lang: 'zh-CN' }]
+    speechSynthesis.speak = () => {}
+    speechSynthesis.cancel = () => {
+      if (start !== undefined) speech = performance.now()
+    }
+    Object.defineProperty(navigator, 'vibrate', { value: (pattern) => {
+      if (start !== undefined && pattern === 0 && speech !== undefined) {
+        pulse = performance.now()
+        samples.push(Math.max(pulse, speech) - start)
+        start = undefined
+      }
+      return true
+    } })
+  })
+  await page.reload()
+  await click(page, '轻养设置')
+  await page.getByLabel('跟练时震动提示').check()
+  await click(page, '保存设置')
+  for (let i = 0; i < 20; i++) {
+    await start(page, ['杵针轻养', '太极轻养', '八段锦轻养'][i % 3], true)
+    await click(page, '我不舒服，立即停止')
+    await click(page, '我知道了')
+  }
+  const times = await page.evaluate(() => window.stopSamples)
+  assert.equal(times.length, 20)
+  times.sort((a, b) => a - b)
+  log('20 次停止按钮 click 到模拟语音和震动取消调用，P95', times[18].toFixed(2), 'ms')
+  assert.ok(times[18] < 200)
+}
+
 try {
   log('浏览器', browser.version())
+  if (process.argv.includes('--latency')) await stopLatency()
   await routes()
   await Promise.all([
     offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders(),
