@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>杵韵 · 素材参考室</title>
+  <link href="review.css" rel="stylesheet">
+  <script defer src="catalog.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><strong>杵韵<span> / </span>素材参考室</strong><span>制作参考 · 待授权</span></div></header>
+<main class="wrap">
+  <nav aria-label="主题"></nav>
+  <h1></h1><p id="intro"></p>
+  <div id="filters" class="bar" role="group" aria-label="按器具筛选"></div>
+  <p id="gaps"></p>
+  <div class="layout">
+    <section class="viewer">
+      <div class="top"><small id="meta"></small><a id="source" rel="noopener noreferrer" target="_blank">查看出处 ↗</a></div>
+      <h2 id="name"></h2>
+      <div id="stage"></div>
+      <div id="tools" hidden>
+        <div class="bar control">
+          <button id="prev">−0.05 秒</button><output id="time">00:00.00</output><button id="next">+0.05 秒</button>
+          <select aria-label="播放速度" id="rate">
+            <option value=".25">0.25 倍速</option><option value=".5">0.5 倍速</option>
+            <option value=".75">0.75 倍速</option><option value="1" selected>原速</option>
+          </select>
+        </div>
+        <div class="bar control">
+          <button id="begin">设为起点</button><button id="end">设为终点</button>
+          <button id="loop" aria-pressed="false">循环片段</button><span id="interval"></span>
+        </div>
+      </div>
+      <div id="status" role="status"></div>
+      <p id="note"></p>
+      <div class="bar resources">
+        <button id="export" hidden>导出动作标记 · VTT</button>
+        <a id="original" hidden rel="noopener noreferrer" target="_blank">单独查看原图或原片 ↗</a>
+      </div>
+      <div id="chapters" class="bar"></div>
+      <div id="steps"></div>
+    </section>
+    <aside>
+      <div class="top"><h2>来源目录</h2><small id="count"></small></div>
+      <div class="bar" id="types"></div>
+      <div id="list"></div>
+    </aside>
+  </div>
+  <footer>仅供制作前选片 · 图片和视频由原站按需提供，点击加载会连接来源站。时间点为抽看标记，画面步进按秒定位。未核准素材不进入正式课程。<a href="README.md">核对说明</a></footer>
+</main>
+</body>
+</html>
