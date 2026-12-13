@@ -265,6 +265,17 @@ def redeem(client: Auth, data: models.Redeem):
 def add_observation(client: Auth, data: models.Observation):
     if (client.actor["mode"] == "demo") != (data.source == "simulated"):
         raise ApiError(403, "source_mismatch", "模拟记录和真实档案必须分开存放。")
+    if data.source == "health_connect":
+        if client.actor["type"] != "android" or not extract_token(client.request)[1]:
+            raise ApiError(403, "native_only", "Health Connect 摘要需由 Android 健康同步端提交。")
+        if data.kind == "focus_min" or data.recording_method == "manual":
+            raise ApiError(422, "invalid_metric", "请选择健康同步支持的指标和记录方式。")
+        end = data.end.timestamp()
+        if end % 3600 or end - data.start.timestamp() != 86400:
+            raise ApiError(422, "invalid_window", "请选择截至整点的 24 小时摘要。")
+        # A retry for the same aggregate must update its existing row, even with a new HTTP key.
+        if data.source_key != f"{data.kind}:{int(end)}":
+            raise ApiError(422, "invalid_source_key", "同步编号与指标、时间窗不一致。")
     db = client.db
     scope = (client.profile, data.source, data.origin, data.source_key)
     previous = db.execute(

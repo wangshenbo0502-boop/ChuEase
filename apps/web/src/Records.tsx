@@ -31,11 +31,51 @@ const stateNames = {
   stopped: '提前结束',
   safety_stopped: '不适停止',
 }
+const healthKinds = ['steps', 'sleep_min', 'heart_avg'] as const
+const stamp = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+function windowLabel(o: Observation) {
+  return stamp.format(new Date(o.start)) + ' 至 ' + stamp.format(new Date(o.end))
+}
+function HealthSummary({ items }: { items: Entry[] }) {
+  const latest = new Map<string, Observation>()
+  for (const { observation } of items) {
+    if (observation?.source === 'health_connect') latest.set(observation.kind, observation)
+  }
+  return (
+    <details className="signals health-summary">
+      <summary>Health Connect · {latest.size ? '当日已同步 ' + latest.size + ' 项' : '当日暂无同步'}</summary>
+      <p>按统计结束日期显示各项最新摘要，重叠时段不累加。</p>
+      <dl>
+        {healthKinds.map((kind) => {
+          const item = latest.get(kind)
+          return (
+            <div key={kind}>
+              <dt>{kind === 'sleep_min' ? '睡眠记录时段' : names[kind]}</dt>
+              <dd>
+                {item ? (
+                  <>
+                    <b>{item.value} {units[kind]}</b>
+                    <small>{windowLabel(item)}</small>
+                    <small>来源应用 · {item.origin}</small>
+                  </>
+                ) : '暂无记录'}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+      <p>在“连接设备”中配对 Android 健康同步端，再到手机勾选并授权需要同步的指标，点击“同步近 24 小时摘要”。</p>
+    </details>
+  )
+}
 function entryText(item: Entry) {
   if (item.observation) {
     const o = item.observation
     return [
-      names[o.kind] + ' ' + o.value + ' ' + units[o.kind],
+      (o.source === 'health_connect' && o.kind === 'sleep_min' ? '睡眠记录时段' : names[o.kind]) +
+        ' ' + o.value + ' ' + units[o.kind],
       sources[o.source] + ' · ' + o.origin + (o.quality_note ? ' · ' + o.quality_note : ''),
     ]
   }
@@ -115,6 +155,7 @@ export function Entries({ items }: { items: Entry[] }) {
                   {item.profile_mode === 'demo' ? '模拟档案 · ' : ''}
                   {sub}
                 </small>
+                {item.observation && <small>{windowLabel(item.observation)}</small>}
               </div>
             </div>
           )
@@ -259,7 +300,10 @@ export function Records({
             </button>
           </p>
         ) : items ? (
-          <Entries items={items} />
+          <>
+            {!demo && <HealthSummary items={items} />}
+            <Entries items={items} />
+          </>
         ) : (
           <p role="status">{date ? '正在读取时间线…' : '请选择日期'}</p>
         )}

@@ -1204,3 +1204,25 @@ textarea {
 .signals summary {
   cursor: pointer;
 }
+.health-summary {
+  margin: 14px 0 4px;
+}
+.health-summary dl > div {
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  gap: 12px;
+  border-top: 1px solid #d6e0d4;
+  padding: 12px 0;
+}
+.health-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.health-summary small {
+  display: block;
+  margin-top: 4px;
+}
+.health-summary p {
+  font-size: 0.88rem;
+  margin-top: 10px;
+}

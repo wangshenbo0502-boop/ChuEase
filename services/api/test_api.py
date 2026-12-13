@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -227,6 +227,33 @@ class ApiTests(unittest.TestCase):
         self.pc.headers["X-CSRF-Token"] = "invalid"
         self.write("/preferences", {"haptics": False}, method="PUT", status=403)
         self.assertTrue(self.pc.get("/v1/preferences").json()["haptics"])
+
+    def test_health_connect_pairing_window_and_sources(self):
+        android, native = self.register("android")
+        android.headers["Authorization"] = "Bearer " + native["access_token"]
+        android.headers.pop("X-CSRF-Token")
+        code = self.write("/pairings", status=201)["token"]
+        self.write("/pairings/redeem", {"token": code, "confirm_switch": True}, client=android)
+        end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+        record = {"kind": "steps", "value": 0, "unit": "count", "origin": "test.provider",
+                  "start": (end - timedelta(days=1)).isoformat(), "end": end.isoformat(),
+                  "source": "health_connect", "source_key": f"steps:{int(end.timestamp())}"}
+        self.write("/observations", record, status=403)
+        for invalid in [{"source_key": "random"}, {"start": end.isoformat()},
+                        {"recording_method": "manual"}, {"kind": "focus_min", "unit": "min"}]:
+            self.write("/observations", record | invalid, client=android, status=422)
+        for kind, unit, value in [("steps", "count", 0), ("heart_avg", "bpm", 72), ("sleep_min", "min", 450)]:
+            payload = record | {"kind": kind, "unit": unit, "value": value,
+                                "source_key": f"{kind}:{int(end.timestamp())}"}
+            first = self.write("/observations", payload, client=android)
+            self.assertEqual(first, self.write("/observations", payload, client=android))
+        self.write("/observations", record | {"value": 25}, client=android)
+        rows = self.pc.get("/v1/timeline", params={"date": end.date().isoformat(), "timezone": "UTC"}).json()
+        self.assertEqual(len(rows), 3)
+        self.assertEqual({r["observation"]["kind"]: r["observation"]["value"] for r in rows},
+                         {"steps": 25, "heart_avg": 72, "sleep_min": 450})
+        self.write("/profile", method="DELETE", status=204)
+        self.write("/observations", record, client=android, status=401)
 
     def test_native_bearer_and_rtc_scope(self):
         android, native = self.register("android")

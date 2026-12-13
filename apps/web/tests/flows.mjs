@@ -354,6 +354,36 @@ async function cultureAndMedia() {
   log('T06、T17 三条出处、空清单、跨路线、校验和读取失败通过')
 }
 
+async function healthSummary() {
+  // Use a disposable real-mode profile, with synthetic display data only in the page.
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  page.setDefaultTimeout(8000)
+  await page.goto(base + '/#records')
+  await page.getByText(/当日暂无同步/).click()
+  assert.equal(await page.locator('.health-summary dd').count(), 3)
+  const end = Math.floor(Date.now() / 3600000) * 3600000
+  const at = new Date(end).toISOString()
+  await page.route('**/v1/timeline?*', (route) => route.fulfill({ json: [
+    { id: 'fixture', at, type: 'observation', profile_mode: 'real', observation: {
+      kind: 'steps', unit: 'count', value: 0, source: 'health_connect', origin: 'test.provider',
+      start: new Date(end - 86400000).toISOString(), end: at,
+    } },
+  ] }))
+  await page.reload()
+  await page.getByText(/当日已同步 1 项/).click()
+  const panel = page.locator('.health-summary')
+  await visible(panel, '0 步')
+  await visible(panel, '来源应用 · test.provider')
+  assert.equal(await panel.getByText('暂无记录').count(), 2)
+  assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+  await click(page, '轻养设置')
+  await click(page, '清除项目记录')
+  await Promise.all([page.waitForResponse((res) => res.url().endsWith('/profile') && res.status() === 204),
+    click(page, '确认清档')])
+  await page.close()
+  log('T19 独立视口模拟同步来源、零值和缺项通过')
+}
+
 async function reminders() {
   const page = await device(1440)
   await page.clock.install({ time: new Date('2026-12-13T23:00:00+08:00') })
@@ -392,7 +422,7 @@ try {
   await routes()
   await Promise.all([
     offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders(),
-    device(390).then(preview), device(390).then(roomChecks),
+    device(390).then(preview), device(390).then(roomChecks), healthSummary(),
   ])
   if (process.argv.includes('--timed')) await Promise.all([timedChu(), timedTaiji(), timedLift()])
   assert.deepEqual(errors, [])

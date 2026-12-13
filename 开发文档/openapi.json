@@ -218,6 +218,7 @@
       "post": {
         "operationId": "upsertObservation",
         "summary": "按来源键保存观察摘要",
+          "description": "health_connect 仅接受真实档案的 Android Bearer 请求，支持 steps、sleep_min、heart_avg，不接受 manual。窗口长度 24 小时，end 为 UTC 整点。source_key 格式为 指标名:结束时间戳秒，同来源同窗更新。",
         "requestBody": {
           "required": true,
           "content": {
