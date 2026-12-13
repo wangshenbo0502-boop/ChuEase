@@ -15,6 +15,13 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
  id TEXT PRIMARY KEY, mode TEXT NOT NULL, prefs TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS accounts (
+ profile_id TEXT PRIMARY KEY REFERENCES profiles ON DELETE CASCADE,
+ username TEXT NOT NULL UNIQUE, salt BLOB NOT NULL, password_hash BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_failures (
+ scope TEXT PRIMARY KEY, failures INTEGER NOT NULL, expires REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS devices (
  id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles ON DELETE CASCADE,
  name TEXT NOT NULL, type TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, created REAL NOT NULL
@@ -58,7 +65,7 @@ CREATE INDEX IF NOT EXISTS session_history ON sessions(profile_id,created);
 CREATE INDEX IF NOT EXISTS observations_by_date ON observations(profile_id,at);
 CREATE INDEX IF NOT EXISTS event_retention ON events(at);
 CREATE INDEX IF NOT EXISTS command_retention ON commands(at);
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 """
 
 
@@ -120,12 +127,14 @@ def create_identity(db, data):
 
 def find_device(db, token):
     return db.execute(
-        "SELECT d.id,d.name,d.type,d.profile_id,p.mode,p.prefs FROM devices d "
-        "JOIN profiles p ON p.id=d.profile_id WHERE d.token_hash=?", (digest(token),)
+        "SELECT d.id,d.name,d.type,d.profile_id,p.mode,p.prefs,a.username FROM devices d "
+        "JOIN profiles p ON p.id=d.profile_id LEFT JOIN accounts a ON a.profile_id=p.id "
+        "WHERE d.token_hash=?", (digest(token),)
     ).fetchone()
 
 
 def prune(db, now):
+    db.execute("DELETE FROM auth_failures WHERE expires<=?", (now,))
     db.execute("DELETE FROM events WHERE at<?", (now - 86400,))
     db.execute("DELETE FROM commands WHERE at<?", (now - 86400,))
     db.execute("DELETE FROM pair_codes WHERE expires<=?", (now,))

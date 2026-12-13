@@ -80,6 +80,68 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.recommend(utterance="我没有头晕，是室友头晕")["decision"], "clarify")
         self.assertEqual(self.recommend(skip=True)["decision"], "skip")
 
+    def account(self, client, path, data, method="POST"):
+        actor = self.write("/account/" + path, data, method=method, client=client)
+        client.headers["X-CSRF-Token"] = actor["csrf_token"]
+        return actor
+
+    def test_account_history_handoff_rotation_and_deletion(self):
+        credentials = {"username": "Reader_1", "password": uuid4().hex}
+        self.write("/preferences", {"language": "zh-TW", "guidance": "voice", "voice_volume": 45}, method="PUT")
+        old_cookie = self.pc.cookies.get("cy_device")
+        profile = self.account(self.pc, "register", credentials)
+        self.assertEqual(profile["profile_id"], self.actor["profile_id"])
+        self.assertEqual(profile["username"], "reader_1")
+        self.assertNotEqual(old_cookie, self.pc.cookies.get("cy_device"))
+        self.assertIsNone(next_events(old_cookie, profile["profile_id"], 0))
+        phone, _ = self.register("mobile_web")
+        self.write("/account/register", credentials | {"username": "reader_1"}, client=phone, status=409)
+        self.write("/account/login", credentials | {"password": "incorrect"}, client=phone, status=403)
+        self.assertEqual(self.account(phone, "login", credentials)["profile_id"], profile["profile_id"])
+        self.assertEqual(phone.get("/v1/preferences").json()["voice_volume"], 45)
+        session = self.command(self.create(), "start")
+        self.write("/account/logout", status=409)
+        session = self.command(session, "pause")
+        session = self.command(session, "handoff", target_device_id=phone.get("/v1/me").json()["device"]["id"])
+        self.command(session, "stop", client=phone)
+        changed = credentials | {"password": uuid4().hex}
+        self.account(self.pc, "password", {"password": credentials["password"],
+                     "new_password": changed["password"]}, "PUT")
+        self.assertEqual(phone.get("/v1/me").status_code, 401)
+        self.write("/account/logout", status=204)
+        self.assertEqual(self.pc.get("/v1/me").status_code, 401)
+        fresh, _ = self.register("pc_web")
+        self.assertEqual(fresh.get("/v1/insights").json()["sessions"], 0)
+        self.write("/account/login", credentials, client=fresh, status=403)
+        self.account(fresh, "login", changed)
+        self.assertEqual(fresh.get("/v1/insights").json()["sessions"], 1)
+        self.write("/profile", method="DELETE", client=fresh, status=403)
+        self.write("/profile", {"password": "incorrect"}, method="DELETE", client=fresh, status=403)
+        self.write("/profile", {"password": changed["password"]}, method="DELETE", client=fresh, status=204)
+        with transaction() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0], 0)
+
+    def test_guest_confirmation_and_pairing_out_of_account(self):
+        credentials = {"username": "测试账号", "password": uuid4().hex}
+        profile = self.account(self.pc, "register", credentials)
+        other, _ = self.register("mobile_web")
+        code = self.write("/pairings", client=other, status=201)["token"]
+        self.write("/pairings/redeem", {"token": code, "confirm_switch": True})
+        self.command(self.create(), "stop")
+        self.write("/account/login", credentials, status=409)
+        self.assertEqual(self.pc.get("/v1/insights").json()["sessions"], 1)
+        restored = self.account(self.pc, "login", credentials | {"confirm_switch": True})
+        self.assertEqual(restored["profile_id"], profile["profile_id"])
+        self.assertEqual(self.pc.get("/v1/insights").json()["sessions"], 0)
+        self.assertEqual(other.get("/v1/insights").json()["sessions"], 1)
+
+    def test_account_validation_and_throttle(self):
+        credentials = {"username": "test_member", "password": uuid4().hex}
+        self.write("/account/register", credentials | {"password": "        "}, status=422)
+        for _ in range(6):
+            self.write("/account/login", credentials, status=403)
+        self.write("/account/login", credentials, status=429)
+
     def test_contract_and_shared_steps(self):
         root = Path(__file__).resolve().parents[2]
         contract = json.loads((root / "开发文档/openapi.json").read_text(encoding="utf-8"))

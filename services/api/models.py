@@ -17,6 +17,40 @@ class NewDevice(Payload):
     profile_mode: Literal["real", "demo"]
 
 
+class Password(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    password: str = Field(min_length=8, max_length=128, repr=False)
+
+    @field_validator("password", check_fields=False)
+    @classmethod
+    def nonblank(cls, password: str):
+        if not password.strip():
+            raise ValueError("密码不能为空")
+        return password
+
+
+class Credentials(Password):
+    username: str = Field(pattern=r"^[a-zA-Z0-9_\u4e00-\u9fff]{3,32}$")
+
+    @field_validator("username")
+    @classmethod
+    def normalize(cls, value: str):
+        return value.lower()
+
+
+class Login(Credentials):
+    confirm_switch: bool = False
+
+
+class ChangePassword(Password):
+    new_password: str = Field(min_length=8, max_length=128, repr=False)
+
+    @field_validator("new_password")
+    @classmethod
+    def nonblank_new(cls, value: str):
+        return cls.nonblank(value)
+
+
 class Redeem(Payload):
     token: str = Field(min_length=1, max_length=256)
     confirm_switch: Literal[True]
@@ -97,6 +131,9 @@ class RtcRequest(Payload):
 
 
 class Prefs(Payload):
+    language: Literal["zh-CN", "zh-TW"] = "zh-CN"
+    guidance: Literal["voice", "silent"] = "silent"
+    voice_volume: int = Field(default=80, ge=1, le=100)
     dnd_enabled: bool = False
     dnd_start: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     dnd_end: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")

@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+import secrets
 import time
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import models, rtc, sessions
+from . import accounts, models, rtc, sessions
 from .database import create_identity, digest, event, find_device, initialize, iso, new_id, prune, transaction
 from .recommendations import decide
 from .sessions import ApiError, active_session, load_session, snapshot
@@ -115,6 +116,7 @@ class Client:
 
     def identity(self):
         return {
+            "username": self.actor["username"],
             "device": {k: self.actor[k] for k in ("id", "type", "name")},
             "profile_id": self.profile, "profile_mode": self.actor["mode"], "csrf_token": csrf(self.token),
         }
@@ -188,7 +190,7 @@ def register(data: models.NewDevice, request: Request, response: Response):
             if record:
                 if record["request_hash"] != digest(data.model_dump_json()):
                     raise ApiError(409, "key_conflict", "请求编号已使用。")
-                return Client(db, previous, request, token).identity()
+            return Client(db, previous, request, token).identity()
         access = create_identity(db, data)
         actor = require_actor(db, access)
         client = Client(db, actor, request, access)
@@ -198,10 +200,104 @@ def register(data: models.NewDevice, request: Request, response: Response):
         if data.type == "android" and not request.headers.get("origin"):
             result["access_token"] = access
         else:
-            secure = (os.getenv("PUBLIC_ORIGIN") or str(request.url)).startswith("https://")
-            response.set_cookie(COOKIE, access, httponly=True, secure=secure, samesite="lax",
-                                max_age=90 * 86400, path="/")
+            set_access_cookie(request, response, access)
         return result
+
+
+def set_access_cookie(request, response, token):
+    secure = (os.getenv("PUBLIC_ORIGIN") or str(request.url)).startswith("https://")
+    response.set_cookie(COOKIE, token, httponly=True, secure=secure, samesite="lax",
+                        max_age=90 * 86400, path="/")
+
+
+def require_web(client: Client, signed_in: bool):
+    if extract_token(client.request)[1] or client.actor["type"] == "android":
+        raise ApiError(403, "web_only", "请从网页端管理账号。")
+    if bool(client.actor["username"]) != signed_in:
+        raise ApiError(409, "identity_changed", "登录状态已变化，请刷新后重新操作。")
+
+
+def verify_password(client: Client, username: str, password: str):
+    host = client.request.client.host if client.request.client else ""
+    return accounts.verify(client.db, username, password, host)
+
+
+def rotate(client: Client, response: Response):
+    token = secrets.token_urlsafe(32)
+    client.db.execute("UPDATE devices SET token_hash=? WHERE id=?", (digest(token), client.actor["id"]))
+    set_access_cookie(client.request, response, token)
+    return Client(client.db, require_actor(client.db, token), client.request, token).identity()
+
+
+def check_owner(client: Client):
+    current = active_session(client.db, client.profile)
+    if current and current["owner_device"] == client.actor["id"]:
+        raise ApiError(409, "active_device", "请先结束或交接当前设备的练习。")
+
+
+def switch_profile(client: Client, target: str):
+    db = client.db
+    check_owner(client)
+    db.execute("UPDATE devices SET profile_id=? WHERE id=?", (target, client.actor["id"]))
+    if not client.actor["username"] and not db.execute(
+        "SELECT 1 FROM devices WHERE profile_id=?", (client.profile,)
+    ).fetchone():
+        db.execute("DELETE FROM profiles WHERE id=?", (client.profile,))
+    else:
+        event(db, client.profile, "device.changed", client.actor["id"])
+    event(db, target, "device.changed", client.actor["id"])
+
+
+@app.post("/v1/account/register")
+@committed
+def create_account(client: Auth, data: models.Credentials, response: Response):
+    require_web(client, False)
+    accounts.create(client.db, client.profile, data.username, data.password)
+    client.db.execute("DELETE FROM pair_codes WHERE profile_id=?", (client.profile,))
+    event(client.db, client.profile, "device.changed", client.actor["id"])
+    return rotate(client, response)
+
+
+@app.post("/v1/account/login")
+@committed
+def login(client: Auth, data: models.Login, response: Response):
+    require_web(client, False)
+    target = verify_password(client, data.username, data.password)
+    if not data.confirm_switch and client.db.execute(
+        "SELECT 1 FROM observations WHERE profile_id=? UNION ALL SELECT 1 FROM sessions WHERE profile_id=? LIMIT 1",
+        (client.profile, client.profile),
+    ).fetchone():
+        raise ApiError(409, "guest_data", "本机访客档案有记录，请先注册保留，或确认放弃后再登录。")
+    switch_profile(client, target)
+    return rotate(client, response)
+
+
+@app.post("/v1/account/logout", status_code=204)
+@committed
+def logout(client: Auth, response: Response):
+    require_web(client, True)
+    check_owner(client)
+    client.db.execute("DELETE FROM devices WHERE id=?", (client.actor["id"],))
+    client.db.execute("DELETE FROM pair_codes WHERE profile_id=?", (client.profile,))
+    event(client.db, client.profile, "device.changed", client.actor["id"])
+    response.delete_cookie(COOKIE)
+
+
+@app.put("/v1/account/password")
+@committed
+def change_password(client: Auth, data: models.ChangePassword, response: Response):
+    require_web(client, True)
+    verify_password(client, client.actor["username"], data.password)
+    if data.password == data.new_password:
+        raise ApiError(422, "same_password", "新密码需要与原密码不同。")
+    current = active_session(client.db, client.profile)
+    if current and current["owner_device"] != client.actor["id"]:
+        raise ApiError(409, "active_device", "请先结束另一台设备的练习。")
+    accounts.replace_password(client.db, client.profile, data.new_password)
+    client.db.execute("DELETE FROM devices WHERE profile_id=? AND id!=?", (client.profile, client.actor["id"]))
+    client.db.execute("DELETE FROM pair_codes WHERE profile_id=?", (client.profile,))
+    event(client.db, client.profile, "device.changed", client.actor["id"])
+    return rotate(client, response)
 
 
 @app.get("/v1/me")
@@ -247,16 +343,8 @@ def redeem(client: Auth, data: models.Redeem):
     target = row["profile_id"]
     if target == client.profile:
         raise ApiError(409, "already_paired", "设备已经在同一档案中。")
-    current = active_session(db, client.profile)
-    if current and current["owner_device"] == client.actor["id"]:
-        raise ApiError(409, "active_device", "请先结束或交接当前设备的练习。")
     db.execute("DELETE FROM pair_codes WHERE token_hash=?", (digest(data.token),))
-    db.execute("UPDATE devices SET profile_id=? WHERE id=?", (target, client.actor["id"]))
-    if not db.execute("SELECT 1 FROM devices WHERE profile_id=?", (client.profile,)).fetchone():
-        db.execute("DELETE FROM profiles WHERE id=?", (client.profile,))
-    else:
-        event(db, client.profile, "device.changed", client.actor["id"])
-    event(db, target, "device.changed", client.actor["id"])
+    switch_profile(client, target)
     return Client(db, require_actor(db, client.token), client.request, client.token).identity()
 
 
@@ -423,7 +511,7 @@ def get_rtc_token(client: Auth, session_id: str, data: models.RtcRequest):
 
 @app.get("/v1/preferences")
 def get_preferences(client: Auth):
-    return json.loads(client.actor["prefs"])
+    return models.Prefs.model_validate_json(client.actor["prefs"]).model_dump()
 
 
 @app.put("/v1/preferences")
@@ -496,7 +584,12 @@ def insights(client: Auth, timezone: str = "Asia/Shanghai"):
 
 @app.delete("/v1/profile", status_code=204)
 @committed
-def delete_profile(client: Auth, response: Response, tasks: BackgroundTasks):
+def delete_profile(client: Auth, response: Response, tasks: BackgroundTasks, data: models.Password | None = None):
+    if client.actor["username"]:
+        require_web(client, True)
+        if not data:
+            raise ApiError(403, "password_required", "注销账号需要输入当前密码。")
+        verify_password(client, client.actor["username"], data.password)
     current = active_session(client.db, client.profile)
     if current and current["mode"] == "voice":
         tasks.add_task(rtc.close_room, current["id"])

@@ -383,6 +383,213 @@
         }
       }
     },
+    "/account/register": {
+      "post": {
+        "operationId": "createAccount",
+        "summary": "网页访客将当前档案注册为账号，保留记录和配对设备",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "网页访客将当前档案注册为账号，保留记录和配对设备",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "网页访客登录已有账号，若有记录须确认放弃访客档案",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "网页访客登录已有账号，若有记录须确认放弃访客档案",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/password": {
+      "put": {
+        "operationId": "changePassword",
+        "summary": "校验原密码并更新密码，其他设备和旧配对码失效",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePassword"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "校验原密码并更新密码，其他设备和旧配对码失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "退出当前网页设备，保留账号及记录",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "退出当前网页设备，保留账号及记录"
+          }
+        }
+      }
+    },
     "/recommendations": {
       "post": {
         "operationId": "recommend",
@@ -896,6 +1103,16 @@
     "/profile": {
       "delete": {
         "operationId": "clearProfile",
+        "requestBody": {
+          "description": "已注册账号必须提供密码，访客可省略。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Password"
+              }
+            }
+          }
+        },
         "summary": "清除档案并撤销设备与房间",
         "parameters": [
           {
@@ -1161,6 +1378,9 @@
           },
           "profile_mode": {
             "$ref": "#/components/schemas/ProfileMode"
+          },
+          "username": {
+            "type": ["string", "null"]
           },
           "csrf_token": {
             "type": "string"
@@ -1743,6 +1963,104 @@
           }
         }
       },
+      "Credentials": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true,
+            "format": "password"
+          },
+          "username": {
+            "pattern": "^[a-zA-Z0-9_\\u4e00-\\u9fff]{3,32}$",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ],
+        "title": "Credentials",
+        "type": "object"
+      },
+      "Login": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true,
+            "format": "password"
+          },
+          "username": {
+            "pattern": "^[a-zA-Z0-9_\\u4e00-\\u9fff]{3,32}$",
+            "title": "Username",
+            "type": "string"
+          },
+          "confirm_switch": {
+            "default": false,
+            "title": "Confirm Switch",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ],
+        "title": "Login",
+        "type": "object"
+      },
+      "ChangePassword": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true,
+            "format": "password"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true,
+            "format": "password"
+          }
+        },
+        "required": [
+          "password",
+          "new_password"
+        ],
+        "title": "ChangePassword",
+        "type": "object"
+      },
+      "Password": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true,
+            "format": "password"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "Password",
+        "type": "object"
+      },
       "Receipt": {
         "type": "object",
         "properties": {
@@ -1759,6 +2077,31 @@
       "Prefs": {
         "type": "object",
         "properties": {
+          "language": {
+            "default": "zh-CN",
+            "enum": [
+              "zh-CN",
+              "zh-TW"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "guidance": {
+            "default": "silent",
+            "enum": [
+              "voice",
+              "silent"
+            ],
+            "title": "Guidance",
+            "type": "string"
+          },
+          "voice_volume": {
+            "default": 80,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Voice Volume",
+            "type": "integer"
+          },
           "dnd_enabled": {
             "type": "boolean"
           },
