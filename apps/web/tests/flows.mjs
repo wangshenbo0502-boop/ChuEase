@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 import { preview } from './preview.mjs'
+import { roomChecks } from './room.mjs'
 import cues from '../../../services/coach/cues.json' with { type: 'json' }
 
 // Use a separate local API and fresh device cookies. Never read a user's browser profile.
@@ -30,7 +31,7 @@ async function pair() {
   const [pc, phone] = await Promise.all([device(1440), device(390)])
   await click(pc, '连接设备')
   const code = pc.getByLabel('本机配对码')
-  await pc.locator('dialog .qr svg').waitFor()
+  await pc.locator('dialog .qr > svg[role="img"]').waitFor()
   await click(phone, '连接设备')
   await phone.getByPlaceholder('粘贴配对码').fill(await code.inputValue())
   await click(phone, '加入另一台设备')
@@ -391,7 +392,7 @@ try {
   await routes()
   await Promise.all([
     offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders(),
-    device(390).then(preview),
+    device(390).then(preview), device(390).then(roomChecks),
   ])
   if (process.argv.includes('--timed')) await Promise.all([timedChu(), timedTaiji(), timedLift()])
   assert.deepEqual(errors, [])

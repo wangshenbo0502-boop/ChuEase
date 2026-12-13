@@ -349,9 +349,10 @@ def update_feedback(client: Auth, session_id: str, data: models.Feedback):
 @app.post("/v1/sessions/{session_id}/rtc-token")
 def get_rtc_token(client: Auth, session_id: str, data: models.RtcRequest):
     row = load_session(client.db, client.profile, session_id)
-    if (row["owner_device"] != client.actor["id"] or row["state"] not in sessions.ACTIVE
+    if (row["owner_device"] != client.actor["id"] or row["state"] != "running"
+            or row["running_since"] < time.time() - sessions.LEASE_SECONDS
             or row["mode"] != "voice" or not data.audio_consent or data.video_consent):
-        raise ApiError(403, "rtc_rejected", "请在控制端以语音模式授权麦克风。")
+        raise ApiError(403, "rtc_rejected", "请在控制端继续语音练习后授权麦克风。")
     if not rtc.configured():
         raise ApiError(503, "rtc_unavailable", "实时陪练未配置，可选择本地引导。")
     return rtc.issue_ticket(row, client.actor["id"])

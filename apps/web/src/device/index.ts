@@ -96,7 +96,7 @@ export async function connectCoach(
   ticket: { url: string; token: string },
   stop: (risk: boolean) => void,
   status: (msg: string) => void,
-  disconnected: () => void,
+  disconnected: (reason: string) => void,
   signal: AbortSignal,
 ) {
   const { Room, RoomEvent, Track } = await import('livekit-client')
@@ -104,6 +104,8 @@ export async function connectCoach(
   const room = new Room()
   let closed = false
   let timeout: number | undefined
+  let publishing = false
+  let playing = false
   const nodes = new Set<HTMLMediaElement>()
   const release = () => {
     if (closed) return
@@ -118,47 +120,63 @@ export async function connectCoach(
     void room.disconnect(true)
   }
   signal.addEventListener('abort', release, { once: true })
-  const fail = () => {
+  const fail = (reason = '实时陪练已断开') => {
     if (closed) return
     release()
-    disconnected()
+    disconnected(reason)
+  }
+  const connected = () => {
+    if (closed || !publishing || !playing) return
+    clearTimeout(timeout)
+    status('已连接实时语音陪练')
   }
   room.on(RoomEvent.TrackSubscribed, (track, _publication, sender) => {
     if (closed || sender.identity !== 'chuease-coach' || track.kind !== Track.Kind.Audio) return
-    clearTimeout(timeout)
     const audio = track.attach()
     nodes.add(audio)
     document.body.appendChild(audio)
-    void audio.play().catch(() => status('浏览器阻止了语音播放，请检查声音设置。'))
-    status('已连接实时语音陪练')
+    void audio.play().then(() => {
+      if (!nodes.has(audio)) return
+      playing = true
+      connected()
+    }).catch(() => fail('无法播放陪练声音，请检查浏览器声音设置'))
   })
-  room.on(RoomEvent.TrackUnsubscribed, (track) =>
+  room.on(RoomEvent.TrackUnsubscribed, (track, _publication, sender) => {
+    if (closed || sender.identity !== 'chuease-coach' || track.kind !== Track.Kind.Audio) return
     track.detach().forEach((node) => {
       node.remove()
       nodes.delete(node)
-    }),
-  )
+    })
+    if (!nodes.size) fail('陪练音轨已中断')
+  })
   room.on(RoomEvent.DataReceived, (bytes, sender, _kind, topic) => {
     if (topic !== 'chuease.control' || sender?.identity !== 'chuease-coach') return
     const action = new TextDecoder().decode(bytes)
     if (!closed && (action === 'stop' || action === 'risk_stop')) stop(action === 'risk_stop')
   })
-  room.on(RoomEvent.Disconnected, fail)
+  room.on(RoomEvent.Disconnected, () => fail())
   room.on(RoomEvent.ParticipantDisconnected, (participant) => {
     if (participant.identity === 'chuease-coach') fail()
   })
   try {
+    status('正在连接语音房间…')
+    timeout = window.setTimeout(() => fail('语音房间连接超时'), 15000)
     await room.connect(ticket.url, ticket.token)
     signal.throwIfAborted()
+    if (closed) return release
+    clearTimeout(timeout)
+    status('等待麦克风授权…')
+    timeout = window.setTimeout(() => fail('麦克风开启超时'), 15000)
     await room.localParticipant.setMicrophoneEnabled(true)
     if (closed) {
       await room.disconnect(true)
       throw new Error('通话已取消')
     }
-    if (!nodes.size) {
-      status('已连接语音房间，等待陪练加入。')
-      timeout = window.setTimeout(fail, 10000)
-    }
+    publishing = true
+    clearTimeout(timeout)
+    status('麦克风已开启，等待陪练声音…')
+    timeout = window.setTimeout(() => fail('等待陪练音轨超时'), 10000)
+    connected()
     return release
   } catch (error) {
     release()

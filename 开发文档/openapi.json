@@ -586,7 +586,8 @@
     "/sessions/{id}/rtc-token": {
       "post": {
         "operationId": "getRtcToken",
-        "summary": "为授权的媒体轨道签发房间票据",
+        "summary": "仅为租约有效、正在跟练的语音控制端签发麦克风票据",
+        "description": "会话必须为 running，且同意音频、未申请视频。暂停、失联或移交后的原控制端返回 403。服务未配置时返回 503。",
         "requestBody": {
           "required": true,
           "content": {

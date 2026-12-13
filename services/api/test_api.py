@@ -234,9 +234,12 @@ class ApiTests(unittest.TestCase):
         android.headers.pop("X-CSRF-Token")
         self.assertEqual(android.get("/v1/me").json()["profile_id"], native["profile_id"])
         self.write("/preferences", {"haptics": True}, client=android, method="PUT")
-        exercise = self.command(self.create(mode="voice"), "start")
+        exercise = self.create(mode="voice")
         path = f"/sessions/{exercise['id']}/rtc-token"
         consent = {"audio_consent": True, "video_consent": False}
+        self.write(path, consent, status=403)
+        exercise = self.command(exercise, "start")
+        self.write(path, consent | {"audio_consent": False}, status=403)
         self.write(path, consent, status=503)
         secret = "x" * 32
         with patch.dict(os.environ, LIVEKIT_URL="wss://example.org", LIVEKIT_API_KEY="test",
@@ -247,6 +250,12 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(claims["video"]["canPublishSources"], ["microphone"])
             self.assertFalse(claims["video"]["canPublishData"])
             self.assertEqual(claims["video"]["room"], "chuease-" + exercise["id"])
+        paused = self.command(exercise, "pause")
+        self.write(path, consent, status=403)
+        self.command(paused, "resume")
+        with transaction(write=True) as db:
+            db.execute("UPDATE sessions SET running_since=running_since-12 WHERE id=?", (exercise["id"],))
+        self.write(path, consent, status=403)
 
 
 if __name__ == "__main__":

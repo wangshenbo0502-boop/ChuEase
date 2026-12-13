@@ -283,10 +283,10 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
         (msg) => {
           if (at === epoch.current) setNotice(msg)
         },
-        () => {
+        (reason) => {
           if (at === epoch.current) {
             void act('pause')
-            setNotice('实时陪练已断开，练习已暂停。')
+            setNotice(reason + '。练习已暂停。')
           }
         },
         controller.signal,
@@ -302,7 +302,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
       controller.abort()
       setCalling(false)
       disconnect.current = undefined
-      setNotice(e instanceof ApiError ? e.message : '通话未连接，可继续使用本机语音。')
+      setNotice(e instanceof ApiError ? e.message : '通话未连接，可继续使用字幕或本机语音。')
     }
   }
   async function saveFeedback(value: Rating) {
@@ -490,7 +490,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
           </div>
         )}
         {notice && (
-          <p className="error" role="status">
+          <p className={calling ? 'note' : 'error'} role="status">
             {notice}
           </p>
         )}
