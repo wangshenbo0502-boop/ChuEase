@@ -31,7 +31,7 @@ import { Cards, Dialog, HeaderText } from './ui'
 import { Settings, Pairing } from './Account'
 import { Records } from './Records'
 import { Setup } from './Setup'
-import { Practice, isActive, send } from './Practice'
+import { Practice, isActive, pendingStop, send } from './Practice'
 import { Focus } from './Focus'
 import { Media } from './Media'
 import './style.css'
@@ -141,8 +141,8 @@ function App() {
       setSession(exercise)
       if (
         exercise &&
-        exercise.owner_device === actor.device.id &&
-        (exercise.state === 'running' || localStorage.getItem('cy.stop.' + exercise.id))
+        ((exercise.owner_device === actor.device.id && exercise.state === 'running') ||
+          pendingStop(exercise.id))
       )
         setModal('practice')
     }

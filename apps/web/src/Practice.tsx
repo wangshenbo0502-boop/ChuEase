@@ -45,6 +45,26 @@ type Props = {
 export function isActive(s: Session) {
   return ['running', 'ready', 'paused'].includes(s.state)
 }
+// A blocked or full storage area must never prevent a local stop or its network request.
+const unsaved = new Map<string, string>()
+export function pendingStop(id: string) {
+  if (unsaved.has(id)) return unsaved.get(id)
+  try {
+    const action = localStorage.getItem('cy.stop.' + id)
+    return action === 'risk_stop' || action === 'stop' ? action : null
+  } catch {
+    return null
+  }
+}
+function storeStop(id: string, action: string | null) {
+  unsaved.delete(id)
+  try {
+    if (action) localStorage.setItem('cy.stop.' + id, action)
+    else localStorage.removeItem('cy.stop.' + id)
+  } catch {
+    if (action) unsaved.set(id, action)
+  }
+}
 function position(s: Session) {
   const diff = s.running_since ? Date.parse(s.server_time) - Date.parse(s.running_since) : 0
   return Math.min(180000, s.elapsed_ms + Math.max(0, diff))
@@ -66,8 +86,8 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
   const [calling, setCalling] = useState(false)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const [cut, setCut] = useState(false)
-  const [blocked, setBlocked] = useState(false)
+  const [cut, setCut] = useState(() => !!pendingStop(s.id))
+  const [blocked, setBlocked] = useState(() => pendingStop(s.id) === 'risk_stop')
   const [consent, setConsent] = useState('')
   const [retry, setRetry] = useState('')
   const interrupted = useRef(false)
@@ -76,7 +96,6 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
   const playing = owner && s.state === 'running' && !cut
   const stage = stages.filter((second) => second * 1000 <= ms).length - 1
   const [headline, detail] = lesson.steps[stage]
-  const pending = 'cy.stop.' + s.id
   function silence() {
     interrupted.current = true
     epoch.current++
@@ -103,22 +122,25 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
   }, [s.state, owner, s.elapsed_ms])
   async function act(action: string) {
     const stopping = action === 'stop' || action === 'risk_stop'
+    const queued = pendingStop(s.id)
+    if (queued && action !== queued && action !== 'risk_stop') return
     if (stopping || action === 'pause' || action === 'finish') silence()
     if (action === 'risk_stop') setBlocked(true)
     setNotice('')
     setBusy(true)
-    if (stopping) localStorage.setItem(pending, action)
+    if (stopping) storeStop(s.id, action)
     try {
       const next = await send(s, action)
-      if (stopping) localStorage.removeItem(pending)
+      if (!stopping && pendingStop(s.id)) return
       setRetry('')
-      if (action === 'start' || action === 'resume') {
+      if ((action === 'start' || action === 'resume') && !pendingStop(s.id)) {
         interrupted.current = false
         setCut(false)
       }
       update(next)
       return true
     } catch (e) {
+      if (!stopping && pendingStop(s.id)) return
       if (e instanceof ApiError && e.status === 409) {
         const latest = await request<Session>('/sessions/' + s.id).catch(() => null)
         if (latest) {
@@ -141,9 +163,18 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
     }
   }
   useEffect(() => {
-    const action = localStorage.getItem(pending)
-    if (action && isActive(s)) void act(action)
-  }, [s.id])
+    if (!isActive(s)) {
+      storeStop(s.id, null)
+      return
+    }
+    const syncStop = () => {
+      const action = pendingStop(s.id)
+      if (action) void act(action)
+    }
+    syncStop()
+    window.addEventListener('online', syncStop)
+    return () => window.removeEventListener('online', syncStop)
+  }, [s.id, s.state])
   useEffect(() => {
     if (!playing) return
     const base = performance.now() - position(s)
@@ -268,9 +299,9 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
         <button
           className="primary full"
           disabled={busy}
-          onClick={() => (s.state === 'safety_stopped' ? close() : act('risk_stop'))}
+          onClick={() => (isActive(s) ? act('risk_stop') : close())}
         >
-          {s.state === 'safety_stopped' ? '我知道了' : '同步停止状态'}
+          {isActive(s) ? '同步停止状态' : '我知道了'}
         </button>
       </Dialog>
     )
@@ -313,7 +344,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
   return (
     <Dialog
       title={lesson.title + ' · ' + lesson.name}
-      close={s.state === 'paused' ? close : undefined}
+      close={s.state === 'paused' && !pendingStop(s.id) ? close : undefined}
       wide
     >
       <div className="practice">
@@ -399,7 +430,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
             </button>
           )}
           <button
-            disabled={busy}
+            disabled={busy || !!pendingStop(s.id)}
             onClick={async () => {
               if (!playing || (await act('pause'))) transfer()
             }}
