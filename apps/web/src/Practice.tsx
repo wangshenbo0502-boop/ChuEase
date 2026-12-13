@@ -222,10 +222,19 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
   }, [playing, s.id, s.revision])
   useEffect(() => {
     if (!playing || interrupted.current) return
-    if (voice && !calling && !speakCue(headline + '。' + detail))
-      setNotice('此设备无法播报中文，请查看字幕。')
+    let current = true
+    if (voice && !calling)
+      speakCue(headline + '。' + detail, () => {
+        if (current && !interrupted.current) {
+          setVoice(false)
+          setNotice('此设备无法播报中文，请查看字幕。')
+        }
+      })
     if (prefs.haptics && !pulseCue()) setNotice('当前设备不支持震动，请按字幕节奏练习。')
-    return () => stopCues()
+    return () => {
+      current = false
+      stopCues()
+    }
   }, [playing, stage, voice, prefs.haptics, calling])
   useEffect(() => {
     if (!playing || !listen) return

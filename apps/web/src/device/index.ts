@@ -1,13 +1,22 @@
 export { HandPreview } from './HandPreview'
 
-export function speakCue(text: string) {
-  if (!('speechSynthesis' in window)) return false
-  const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'zh-CN'
-  utterance.rate = 0.89
-  speechSynthesis.cancel()
-  speechSynthesis.speak(utterance)
-  return true
+export function speakCue(text: string, unavailable: () => void) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return unavailable()
+  try {
+    const voices = speechSynthesis.getVoices()
+    // An empty list can also mean the browser is still loading its voices.
+    if (voices.length && !voices.some((voice) => /^zh([-_]|$)/i.test(voice.lang))) return unavailable()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'zh-CN'
+    utterance.rate = 0.89
+    utterance.onerror = ({ error }) => {
+      if (error !== 'canceled' && error !== 'interrupted') unavailable()
+    }
+    speechSynthesis.cancel()
+    speechSynthesis.speak(utterance)
+  } catch {
+    unavailable()
+  }
 }
 export function pulseCue() {
   return navigator.vibrate?.([45, 140, 45]) ?? false
@@ -63,8 +72,10 @@ export function listenForStop(stop: (risk: boolean) => void, error: (msg: string
       stop(risk)
     }
   }
-  mic.onerror = () => {
-    if (active) error('语音识别不可用，请使用停止按钮。')
+  mic.onerror = (event) => {
+    if (active) error(event.error === 'not-allowed'
+      ? '未获麦克风或语音识别权限，请使用停止按钮。'
+      : '语音识别不可用，请使用停止按钮。')
     active = false
   }
   mic.onend = () => {
