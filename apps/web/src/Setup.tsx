@@ -110,7 +110,7 @@ export function Setup({ plan, initial, close, started }: Props) {
         <div className="detail">
           <img className="detail-img" alt="" src={selected.image} />
           <h3>{selected.name} · 3 分钟</h3>
-          <p>{selected.description}</p>
+          <p>{choice?.reason ?? selected.description}</p>
           <p className="note">坐在稳固的椅子上，量力而行。出现疼痛、头晕等不适请立即停止。</p>
           {soundSwitch()}
           <button className="primary full" disabled={busy || !choice} onClick={start}>

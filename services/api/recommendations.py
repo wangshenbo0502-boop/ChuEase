@@ -104,5 +104,8 @@ def decide(data: Calibration, preference: dict[str, float]):
         if quiet:
             context.append("可全程静音")
         prefix = "，".join(context) + "。" if context else ""
-        choices.append({"plan_id": key, "title": plan.title, "reason": prefix + plan.reason, "modes": modes})
+        reason = plan.reason
+        if key == "chu_rhythm" and (data.tool == "cap" or "笔帽" in text):
+            reason = "先放下笔帽，指尖在空中轻点、停顿、绕小圈，不用占桌面。"
+        choices.append({"plan_id": key, "title": plan.title, "reason": prefix + reason, "modes": modes})
     return "choices", "选一项你现在愿意做的练习。", choices

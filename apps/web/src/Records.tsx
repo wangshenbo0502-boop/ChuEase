@@ -39,7 +39,7 @@ function entryText(item: Entry) {
       sources[o.source] + ' · ' + o.origin + (o.quality_note ? ' · ' + o.quality_note : ''),
     ]
   }
-  const title = item.plan_id ? lessons[item.plan_id]?.title : '轻养练习'
+  const title = (item.plan_id && lessons[item.plan_id]?.title) || '轻养练习（旧版）'
   if (item.rating) return [title + ' · ' + ratings[item.rating], '本人反馈']
   return [
     title,
@@ -49,7 +49,7 @@ function entryText(item: Entry) {
   ]
 }
 export function RecentSignals() {
-  const [rows, setRows] = useState<Entry[]>([])
+  const [rows, setRows] = useState<Entry[] | null>()
   useEffect(() => {
     let active = true
     const now = Date.now()
@@ -68,13 +68,20 @@ export function RecentSignals() {
         if (active) setRows([...latest.values()])
       })
       .catch(() => {
-        /* Optional summaries never prevent a manual check-in. */
+        if (active) setRows(null)
       })
     return () => {
       active = false
     }
   }, [])
-  if (!rows.length) return null
+  if (rows === undefined) return <p className="signals">正在读取近 24 小时记录…</p>
+  if (!rows?.length)
+    return (
+      <p className="signals" role="status">
+        {rows ? '近 24 小时暂无专注或健康摘要。' : '暂时无法读取近 24 小时记录。'}
+        仍可按当前感受选择练习。
+      </p>
+    )
   return (
     <details className="signals">
       <summary>近 24 小时记录 · {rows.length} 项</summary>
@@ -129,7 +136,8 @@ export function Records({
   recommend: (p: Plan) => void
 }) {
   const [date, setDate] = useState(day())
-  const [items, setItems] = useState<Entry[]>([])
+  const [items, setItems] = useState<Entry[]>()
+  const [timelineError, setTimelineError] = useState('')
   const [show, setShow] = useState(false)
   const [kind, setKind] = useState<Observation['kind']>('sleep_min')
   const [value, setValue] = useState('')
@@ -139,13 +147,19 @@ export function Records({
   const [busy, setBusy] = useState(false)
   const demo = user.profile_mode === 'demo'
   useEffect(() => {
+    setTimelineError('')
     if (!date) return
     let valid = true
     request<Entry[]>('/timeline?' + new URLSearchParams({ date, timezone }))
       .then((data) => {
         if (valid) setItems(data)
       })
-      .catch((e) => setError(describe(e)))
+      .catch((e) => {
+        if (valid) {
+          setItems(undefined)
+          setTimelineError(describe(e))
+        }
+      })
     return () => {
       valid = false
     }
@@ -165,6 +179,7 @@ export function Records({
         source_key: uniqueKey(),
         recording_method: 'manual',
       })
+      if (date !== day()) setItems(undefined)
       setDate(day())
       setRevision((v) => v + 1)
       setShow(false)
@@ -176,7 +191,9 @@ export function Records({
       setBusy(false)
     }
   }
-  const favorite = [...routes].sort((a, b) => (stats.by_plan[b] || 0) - (stats.by_plan[a] || 0))[0]
+  const favorite = routes
+    .filter((plan) => stats.by_plan[plan])
+    .sort((a, b) => (stats.by_plan[b] || 0) - (stats.by_plan[a] || 0))[0]
   return (
     <>
       <HeaderText title="轻养记录" sub="回看学习与休息的节奏。" />
@@ -191,8 +208,17 @@ export function Records({
             <strong>{value}</strong>
           </div>
         ))}
+        {stats.sessions > 0 && (
+          <ul className="plan-counts" aria-label="本周各方案次数">
+            {Object.entries(stats.by_plan).map(([plan, count]) => (
+              <li key={plan}>
+                {lessons[plan as Plan]?.title ?? '轻养练习（旧版）'} {count} 次
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {showStory && stats.positive_7d >= 2 && (
+      {showStory && favorite && stats.positive_7d >= 2 && (
         <button className="story-link" onClick={() => recommend(favorite)}>
           <BookOpen />
           {lessons[favorite].origin} · 去文化小馆看看
@@ -219,11 +245,24 @@ export function Records({
             type="date"
             max={day()}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setItems(undefined)
+              setDate(e.target.value)
+            }}
           />
         </label>
-        <Entries items={items} />
-        {!show && error && <p className="error">{error}</p>}
+        {timelineError ? (
+          <p role="alert" className="error">
+            {timelineError}
+            <button className="text-button" onClick={() => setRevision((v) => v + 1)}>
+              重试
+            </button>
+          </p>
+        ) : items ? (
+          <Entries items={items} />
+        ) : (
+          <p role="status">{date ? '正在读取时间线…' : '请选择日期'}</p>
+        )}
       </section>
       {show && (
         <Dialog title={demo ? '模拟健康摘要' : '记录近 24 小时摘要'} close={() => setShow(false)}>

@@ -56,6 +56,11 @@ class ApiTests(unittest.TestCase):
                           client=client, status=status)
 
     def test_three_routes_and_fallbacks(self):
+        library = self.recommend(scene="library", sound_ok="no", feelings=["eyes"],
+                                 tool="cap", utterance="桌上只有笔帽")["choices"][0]
+        self.assertEqual(library["plan_id"], "chu_rhythm")
+        self.assertIn("放下笔帽", library["reason"])
+        self.assertNotIn("voice", library["modes"])
         self.assertEqual(self.recommend(utterance="想试试太极云手")["choices"][0]["plan_id"], "taiji_cloud")
         self.assertEqual(self.recommend(utterance="我想学八段锦")["choices"][0]["plan_id"], "baduanjin_lift")
         small = self.recommend(utterance="图书馆不便大动作，只有笔帽")

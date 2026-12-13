@@ -782,6 +782,19 @@ textarea {
 .summary div + div {
   border-left: 1px solid var(--line);
 }
+.plan-counts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 15px 0 0;
+  margin: 18px 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--green);
+  font-size: 0.9rem;
+  list-style: none;
+}
 .date {
   gap: 10px;
 }
