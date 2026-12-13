@@ -878,6 +878,29 @@ textarea {
   width: auto;
   margin: 0;
 }
+.duration-picker {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 100%;
+}
+.duration-picker label,
+.custom-time input {
+  margin: 0;
+}
+.duration-picker .selector {
+  padding: 8px 12px;
+  min-height: 38px;
+}
+.custom-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.custom-time input {
+  width: 6rem;
+  text-align: center;
+}
 .summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

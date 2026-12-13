@@ -27,7 +27,10 @@ export function Focus({
   const [elapsed, setElapsed] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [threshold, setThreshold] = useState(90)
+  const [duration, setDuration] = useState('90')
+  const [custom, setCustom] = useState('25')
+  const threshold = Number(duration === 'custom' ? custom : duration)
+  const valid = Number.isInteger(threshold) && threshold >= 1 && threshold <= 1440
   const [next, setNext] = useState(90 * 60)
   const [alert, setAlert] = useState(false)
   const id = useRef(uniqueKey())
@@ -50,7 +53,11 @@ export function Focus({
       setBase(elapsed)
       setStart(0)
     } else {
-      if (!begin.current) begin.current = Date.now()
+      if (!begin.current) {
+        if (!valid) return
+        begin.current = Date.now()
+        setNext(threshold * 60)
+      }
       setStart(performance.now())
     }
   }
@@ -75,7 +82,7 @@ export function Focus({
       begin.current = 0
       setElapsed(0)
       setBase(0)
-      setNext(threshold * 60)
+      setNext(Infinity)
       setAlert(false)
       if (simulate && !quiet(prefs)) remind()
       else finished()
@@ -105,27 +112,44 @@ export function Focus({
               ))}
             </div>
             <div className="time-left">{clock(elapsed)}</div>
-            <label className="reminder">
-              <Timer size={20} />
-              专注
-              <select
-                value={threshold}
-                disabled={!!begin.current}
-                onChange={(e) => {
-                  setThreshold(+e.target.value)
-                  setNext(+e.target.value * 60)
-                }}
-              >
-                {[25, 45, 60, 90].map((t) => (
-                  <option value={t} key={t}>
-                    {t} 分钟
-                  </option>
-                ))}
-              </select>
-              后提醒我
-            </label>
+            <div className="duration-picker">
+              <div className="reminder">
+                <Timer size={20} />
+                <label htmlFor="focus-duration">提醒时间</label>
+                <select id="focus-duration" value={duration} disabled={!!begin.current || saving}
+                  onChange={(e) => setDuration(e.target.value)}>
+                  {Array.from({ length: 24 }, (_, i) => (i + 1) * 5).map((t) => (
+                    <option value={t} key={t}>{t} 分钟</option>
+                  ))}
+                  <option value="custom">自定义</option>
+                </select>
+              </div>
+              {!begin.current && (
+                <div className="options">
+                  {['15', '30', '45', '60', 'custom'].map((value) => (
+                    <button className="selector" key={value} disabled={saving}
+                      aria-pressed={duration === value} onClick={() => setDuration(value)}>
+                      {value === 'custom' ? '自定义' : value + ' 分'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {duration === 'custom' && (
+                <label className="custom-time">
+                  自定义时长
+                  <input type="number" inputMode="numeric" min={1} max={1440} step={1}
+                    value={custom} disabled={!!begin.current || saving} aria-invalid={!valid}
+                    onChange={(e) => setCustom(e.target.value)} />
+                  分钟
+                </label>
+              )}
+              {!valid && <p role="alert" className="error">请输入 1 至 1440 之间的整数分钟。</p>}
+              {!!begin.current && Number.isFinite(next) && (
+                <small>距离下次提醒 {clock(Math.max(0, next - elapsed))}</small>
+              )}
+            </div>
             <div className="actions">
-              <button className="primary" onClick={toggle} disabled={saving}>
+              <button className="primary" onClick={toggle} disabled={saving || !valid}>
                 {start ? <Pause /> : <Play />}
                 {start ? '暂停计时' : begin.current ? '继续专注' : '开始专注'}
               </button>
