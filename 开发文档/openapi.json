@@ -271,6 +271,118 @@
         }
       }
     },
+    "/records/value": {
+      "put": {
+        "operationId": "editRecord",
+        "summary": "修正手填、模拟或专注记录的数值，保留时段及来源",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordEdit"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "修正手填、模拟或专注记录的数值，保留时段及来源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/records/delete": {
+      "post": {
+        "operationId": "deleteRecords",
+        "summary": "按时间线 ID 整批删除，练习连同自评删除，任一不可删时全部回滚",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDeletion"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "网页 Cookie 写请求必填。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按时间线 ID 整批删除，练习连同自评删除，任一不可删时全部回滚",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400/422 参数无效，401 身份失效，403 权限不足，404 不可见，409 冲突，410 过期，429 限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/recommendations": {
       "post": {
         "operationId": "recommend",
@@ -1578,6 +1690,58 @@
           "rating"
         ],
         "additionalProperties": false
+      },
+      "RecordEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "value": {
+            "minimum": 0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "title": "RecordEdit",
+        "type": "object"
+      },
+      "RecordDeletion": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "RecordDeletion",
+        "type": "object"
+      },
+      "DeleteResult": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer"
+          }
+        }
       },
       "Receipt": {
         "type": "object",

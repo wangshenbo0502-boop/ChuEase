@@ -44,6 +44,15 @@ class Observation(Payload):
         return self
 
 
+class RecordEdit(Payload):
+    id: str = Field(min_length=1, max_length=64)
+    value: float = Field(ge=0)
+
+
+class RecordDeletion(Payload):
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
 class Calibration(Payload):
     feelings: list[Literal["neck", "eyes", "tired", "tense"]] = Field(max_length=4)
     scene: Literal["library", "dorm", "bedside", "other", "unknown"]

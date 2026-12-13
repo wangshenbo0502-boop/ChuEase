@@ -1349,3 +1349,35 @@ textarea {
   font-size: 0.88rem;
   margin-top: 10px;
 }
+
+.record-tools, .record-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.record-tools {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.record-tools button, .record-actions button {
+  min-height: 40px;
+}
+.record-actions .edit-rating {
+  margin: 0;
+}
+.record-actions {
+  margin-top: 9px;
+}
+.record-tools .remove, .record-actions .remove {
+  color: #a14432;
+}
+.entry input[type="checkbox"] {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+}
+@media (max-width: 480px) {
+  .entry { gap: 12px; }
+  .record-tools { gap: 10px; }
+}

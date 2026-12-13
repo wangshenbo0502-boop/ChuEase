@@ -130,7 +130,17 @@ export function RecentSignals() {
     </details>
   )
 }
-export function Entries({ items, edit }: { items: Entry[]; edit?: (item: Entry) => void }) {
+function removable(item: Entry) {
+  return item.type !== 'session' || ['completed', 'stopped', 'safety_stopped'].includes(item.state || '')
+}
+
+export function Entries({ items, edit, remove, selection, toggle }: {
+  items: Entry[]
+  edit?: (item: Entry) => void
+  remove?: (item: Entry) => void
+  selection?: string[]
+  toggle?: (id: string) => void
+}) {
   if (!items.length)
     return (
       <div className="empty">
@@ -157,13 +167,24 @@ export function Entries({ items, edit }: { items: Entry[]; edit?: (item: Entry) 
                   {sub}
                 </small>
                 {item.observation && <small>{windowLabel(item.observation)}</small>}
-                {edit && item.type === 'session' && item.session_id &&
-                  (item.state === 'completed' || item.state === 'stopped') && (
-                    <button className="text-button edit-rating" onClick={() => edit(item)}>
-                      {item.current_rating ? '修改自评 · ' + ratings[item.current_rating] : '补充自评'}
-                    </button>
-                  )}
+                {edit && !selection && removable(item) && (
+                  <div className="record-actions">
+                    {item.type === 'session' && item.state !== 'safety_stopped' && (
+                      <button className="text-button edit-rating" onClick={() => edit(item)}>
+                        {item.current_rating ? '修改自评 · ' + ratings[item.current_rating] : '补充自评'}
+                      </button>
+                    )}
+                    {item.type !== 'session' && item.observation?.source !== 'health_connect' && (
+                      <button className="text-button edit-rating" onClick={() => edit(item)}>编辑</button>
+                    )}
+                    <button className="text-button remove" onClick={() => remove?.(item)}>删除</button>
+                  </div>
+                )}
               </div>
+              {selection && removable(item) && (
+                <input type="checkbox" aria-label={'选择' + label} checked={selection.includes(item.id)}
+                  onChange={() => toggle?.(item.id)} />
+              )}
             </div>
           )
         })}
@@ -220,6 +241,10 @@ export function Records({
   const [items, setItems] = useState<Entry[]>()
   const [timelineError, setTimelineError] = useState('')
   const [editing, setEditing] = useState<Entry>()
+  const [selection, setSelection] = useState<string[]>()
+  const [deleting, setDeleting] = useState<Entry[]>()
+  const available = (items || []).filter(removable)
+  const selected = available.filter((item) => selection?.includes(item.id))
   const [show, setShow] = useState(false)
   const [kind, setKind] = useState<Observation['kind']>('sleep_min')
   const [value, setValue] = useState('')
@@ -246,9 +271,49 @@ export function Records({
       valid = false
     }
   }, [date, version, revision])
+  function edit(item: Entry) {
+    setError('')
+    if (item.observation) {
+      setKind(item.observation.kind)
+      setValue(String(item.observation.value))
+      setShow(true)
+    }
+    setEditing(item.rating && item.rating !== 'skipped' ? { ...item, current_rating: item.rating } : item)
+  }
+  function confirmDeletion(entries: Entry[]) {
+    setError('')
+    setDeleting(entries)
+  }
+  async function remove() {
+    if (!deleting) return
+    setBusy(true)
+    try {
+      await request('/records/delete', 'POST', { ids: deleting.map((item) => item.id) })
+      setSelection(undefined)
+      setDeleting(undefined)
+      setRevision((v) => v + 1)
+    } catch (e) {
+      setError(describe(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  function closeForm() {
+    setEditing(undefined)
+    setShow(false)
+    setConsent(false)
+    setValue('')
+    setKind('sleep_min')
+  }
   async function record() {
     setBusy(true)
     try {
+      if (editing) {
+        await request('/records/value', 'PUT', { id: editing.id, value: Number(value) })
+        setRevision((v) => v + 1)
+        closeForm()
+        return
+      }
       const end = Date.now()
       await request('/observations', 'POST', {
         kind,
@@ -264,9 +329,7 @@ export function Records({
       if (date !== day()) setItems(undefined)
       setDate(day())
       setRevision((v) => v + 1)
-      setShow(false)
-      setValue('')
-      setConsent(false)
+      closeForm()
     } catch (e) {
       setError(describe(e))
     } finally {
@@ -312,6 +375,7 @@ export function Records({
           <button
             className="text-button"
             onClick={() => {
+              setSelection(undefined)
               setError('')
               setShow(true)
             }}
@@ -329,6 +393,7 @@ export function Records({
             value={date}
             onChange={(e) => {
               setItems(undefined)
+              setSelection(undefined)
               setDate(e.target.value)
             }}
           />
@@ -343,13 +408,45 @@ export function Records({
         ) : items ? (
           <>
             {!demo && <HealthSummary items={items} />}
-            <Entries items={items} edit={setEditing} />
+            {(available.length > 0 || selection) && (
+              <div className="record-tools">
+                {selection ? (
+                  <>
+                    <button className="text-button" onClick={() => setSelection(undefined)}>取消</button>
+                    <button className="text-button" onClick={() => setSelection(
+                      selected.length === available.length ? [] : available.slice(0, 500).map((item) => item.id)
+                    )}>{selected.length === available.length ? '取消全选' : available.length > 500 ? '选前 500 条' : '全选'}</button>
+                    <button className="text-button remove" disabled={!selected.length}
+                      onClick={() => confirmDeletion(selected)}>删除所选（{selected.length}）</button>
+                  </>
+                ) : <button className="text-button" onClick={() => setSelection([])}>多选</button>}
+              </div>
+            )}
+            <Entries items={items} edit={edit} remove={(item) => confirmDeletion([item])}
+              selection={selection} toggle={(id) => {
+                const ids = selected.map((item) => item.id)
+                setSelection(ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id].slice(0, 500))
+              }} />
           </>
         ) : (
           <p role="status">{date ? '正在读取时间线…' : '请选择日期'}</p>
         )}
       </section>
-      {editing && (
+      {deleting && (
+        <Dialog title={'删除 ' + deleting.length + ' 条记录？'} close={busy ? undefined : () => setDeleting(undefined)}>
+          <p>{deleting.slice(0, 3).map((item) => entryText(item)[0]).join('、')}{deleting.length > 3 && '…'}</p>
+          <p>删除后所有已连接的设备都会同步移除，无法撤销。</p>
+          {deleting.some((item) => item.type === 'session') && <p>练习关联的自评（含其他日期）也会删除。</p>}
+          {deleting.some((item) => item.observation?.source === 'health_connect') &&
+            <p>来源应用中的数据不受影响，再次同步时可能重新出现。</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions">
+            <button className="secondary" disabled={busy} onClick={() => setDeleting(undefined)}>取消删除</button>
+            <button className="danger" disabled={busy} onClick={remove}>确认删除</button>
+          </div>
+        </Dialog>
+      )}
+      {editing && !editing.observation && (
         <EditRating
           item={editing}
           close={() => setEditing(undefined)}
@@ -360,14 +457,15 @@ export function Records({
         />
       )}
       {show && (
-        <Dialog title={demo ? '模拟健康摘要' : '记录近 24 小时摘要'} close={() => setShow(false)}>
+        <Dialog title={editing ? '编辑' + names[kind] : demo ? '模拟健康摘要' : '记录近 24 小时摘要'}
+          close={busy ? undefined : closeForm}>
           <form
             onSubmit={(e) => {
               e.preventDefault()
               void record()
             }}
           >
-            <label>
+            {editing?.observation ? <p>保留原始来源与时段 · {windowLabel(editing.observation)}</p> : <label>
               指标
               <select
                 value={kind}
@@ -382,7 +480,7 @@ export function Records({
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             <label>
               数值（{units[kind]}）
               <input
@@ -390,16 +488,16 @@ export function Records({
                 type="number"
                 min={kind === 'heart_avg' ? 1 : 0}
                 max={kind === 'sleep_min' ? 1440 : undefined}
-                step={kind === 'heart_avg' ? 0.1 : 1}
+                step={kind === 'focus_min' ? 0.01 : kind === 'heart_avg' ? 0.1 : 1}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
               />
             </label>
-            <label className="agree">
+            {!editing && <label className="agree">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               同意将本次{demo ? '模拟' : '手填'}摘要保存在项目服务，供已配对设备复盘。可在设置中清档。
-            </label>
-            <button type="submit" disabled={!consent || busy} className="primary full">
+            </label>}
+            <button type="submit" disabled={(!editing && !consent) || busy} className="primary full">
               保存记录
             </button>
           </form>

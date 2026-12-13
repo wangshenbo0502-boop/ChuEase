@@ -293,6 +293,58 @@ def add_observation(client: Auth, data: models.Observation):
     return {"id": item_id}
 
 
+@app.put("/v1/records/value")
+@idempotent
+def edit_record(client: Auth, data: models.RecordEdit):
+    scope = (client.profile, data.id)
+    row = client.db.execute("SELECT body FROM observations WHERE profile_id=? AND id=?", scope).fetchone()
+    if not row:
+        raise ApiError(404, "no_record", "记录已不存在，请刷新重试。")
+    item = models.Observation.model_validate_json(row["body"])
+    if item.source == "health_connect":
+        raise ApiError(403, "read_only", "请在来源应用中修正同步数据。")
+    if ((item.kind == "heart_avg" and data.value < 1)
+            or (item.kind in {"steps", "sleep_min"} and not data.value.is_integer())
+            or (item.kind == "sleep_min" and data.value > 1440)):
+        raise ApiError(422, "invalid_value", "请检查指标数值。")
+    if item.value != data.value:
+        item.value = data.value
+        if item.kind == "focus_min":
+            item.quality_note = "时长已手动修正"
+        client.db.execute("UPDATE observations SET body=? WHERE profile_id=? AND id=?",
+                          (item.model_dump_json(), *scope))
+        event(client.db, client.profile, "observation.changed", data.id)
+    return {"id": data.id}
+
+
+@app.post("/v1/records/delete")
+@idempotent
+def delete_records(client: Auth, data: models.RecordDeletion):
+    # Delete explicit ratings first. A later session deletion cascades to any other rating.
+    ids = set(data.ids)
+    db = client.db
+    for key in sorted(ids, key=lambda value: not value.startswith("feedback-")):
+        if key.startswith("feedback-"):
+            removed = db.execute(
+                "DELETE FROM feedback WHERE rating!='skipped' AND session_id IN "
+                "(SELECT id FROM sessions WHERE profile_id=? AND id=?)",
+                (client.profile, key.removeprefix("feedback-")),
+            )
+        else:
+            scope = (client.profile, key)
+            removed = db.execute("DELETE FROM observations WHERE profile_id=? AND id=?", scope)
+            if not removed.rowcount:
+                removed = db.execute(
+                    "DELETE FROM sessions WHERE profile_id=? AND id=? "
+                    "AND state IN ('completed','stopped','safety_stopped')", scope,
+                )
+        if not removed.rowcount:
+            # Roll back the whole selection, including any earlier feedback changes.
+            raise ApiError(409, "record_changed", "记录已变化或练习尚未结束，请刷新后重新选择。")
+    event(db, client.profile, "records.changed", new_id())
+    return {"deleted": len(ids)}
+
+
 def preferences_by_plan(client: Client):
     rows = client.db.execute(
         "SELECT s.plan_id,COUNT(*) AS n,SUM(f.rating='better') AS positive "

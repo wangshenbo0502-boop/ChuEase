@@ -242,6 +242,31 @@ class ApiTests(unittest.TestCase):
         self.write("/preferences", {"haptics": False}, method="PUT", status=403)
         self.assertTrue(self.pc.get("/v1/preferences").json()["haptics"])
 
+    def test_record_edits_and_atomic_deletion(self):
+        now = datetime.now(UTC)
+        record = {"kind": "steps", "value": 1, "unit": "count", "start": now.isoformat(),
+                  "end": now.isoformat(), "source": "self_report", "origin": "web", "source_key": "d"}
+        item = self.write("/observations", record)
+        other, _ = self.register("mobile_web")
+        self.write("/records/value", item | {"value": 3}, method="PUT", client=other, status=404)
+        self.write("/records/value", item | {"value": 1.5}, method="PUT", status=422)
+        self.write("/records/value", item | {"value": 3}, method="PUT")
+        session = self.create()
+        ids = [item["id"], session["id"]]
+        self.write("/records/delete", {"ids": ids}, status=409)
+        self.command(session, "stop")
+        self.write("/sessions/" + session["id"] + "/feedback", {"rating": "better"}, method="PUT")
+        rating = "feedback-" + session["id"]
+        foreign = self.write("/observations", record, client=other)
+        self.write("/records/delete", {"ids": [rating, foreign["id"]]}, status=409)
+        self.assertEqual(self.pc.get("/v1/insights").json()["positive_7d"], 1)
+        rows = self.pc.get("/v1/timeline", params={"date": now.date().isoformat(), "timezone": "UTC"}).json()
+        self.assertEqual(next(r["observation"]["value"] for r in rows if r["id"] == item["id"]), 3)
+        for _ in range(2):
+            self.assertEqual(self.write("/records/delete", {"ids": ids}, key="batch"), {"deleted": 2})
+        self.assertEqual(self.pc.get("/v1/insights").json()["positive_7d"], 0)
+        self.assertEqual(self.pc.get("/v1/insights").json()["sessions"], 0)
+
     def test_health_connect_pairing_window_and_sources(self):
         android, native = self.register("android")
         android.headers["Authorization"] = "Bearer " + native["access_token"]

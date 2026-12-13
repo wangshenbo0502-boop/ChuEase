@@ -160,6 +160,7 @@ function App() {
     stream.addEventListener('session.changed', reload)
     stream.addEventListener('feedback.changed', reload)
     stream.addEventListener('observation.changed', reload)
+    stream.addEventListener('records.changed', reload)
     stream.addEventListener('preferences.changed', config)
     stream.addEventListener('reset', () => {
       reload()
