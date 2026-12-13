@@ -1697,6 +1697,11 @@
           "rating": {
             "$ref": "#/components/schemas/Rating"
           },
+          "current_rating": {
+            "description": "仅在 session 条目上提供该练习当前有效的自评，跨日期可读。未评价或跳过时省略。",
+            "type": "string",
+            "enum": ["better", "neutral", "no_change"]
+          },
           "elapsed_ms": {
             "type": "integer",
             "minimum": 0,

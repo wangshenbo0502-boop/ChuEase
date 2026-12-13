@@ -140,6 +140,7 @@ export type Entry = {
   plan_id?: Plan
   state?: Session['state']
   rating?: Rating
+  current_rating?: Exclude<Rating, 'skipped'>
   observation?: Observation
   elapsed_ms?: number
   profile_mode: string

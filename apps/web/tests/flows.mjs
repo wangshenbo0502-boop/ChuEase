@@ -6,7 +6,7 @@ import { roomChecks } from './room.mjs'
 import cues from '../../../services/coach/cues.json' with { type: 'json' }
 
 // Use a separate local API and fresh device cookies. Never read a user's browser profile.
-const base = 'http://127.0.0.1:18765'
+const base = 'http://127.0.0.1:' + Number(process.env.CHUEASE_TEST_PORT || 18765)
 const browser = await chromium.launch({ channel: process.env.CHUEASE_BROWSER || 'chrome' })
 const errors = []
 const log = (...args) => console.log(new Date().toLocaleTimeString(), ...args)
@@ -172,6 +172,23 @@ async function routes() {
     assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
   }
   log('T01、T05 三路线双端复盘通过')
+  await click(phone, '修改自评 · 一般')
+  await click(phone, '轻松多了')
+  await click(phone, '保存自评')
+  await visible(pc, '太极轻养 · 轻松多了')
+  await pc.locator('.story-link').waitFor()
+  const taiji = pc.locator('.entry').filter({ has: pc.getByText('太极轻养', { exact: true }) })
+  await click(taiji, '修改自评 · 轻松多了')
+  await click(pc, '不保留自评')
+  await click(pc, '保存自评')
+  await visible(phone, '补充自评')
+  assert.equal(await phone.locator('.entry').count(), 5)
+  await click(phone, '补充自评')
+  await click(phone, '一般')
+  await click(phone, '保存自评')
+  await visible(pc, '太极轻养 · 一般')
+  assert.equal(await pc.locator('.entry').count(), 6)
+  log('T13 双端修改、撤下与补填自评通过')
 }
 
 async function reconnect() {
@@ -228,6 +245,7 @@ async function offlineStop() {
   await click(pc, '我知道了')
   await phone.getByRole('link', { name: '轻养记录' }).click()
   await phone.getByText(/不适停止/).waitFor()
+  assert.equal(await phone.locator('.edit-rating').count(), 0)
   assert.equal(await phone.locator('.entry').count(), 1)
   log('T12 离线停止通过')
   await click(pc, '轻养设置')

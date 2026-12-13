@@ -932,6 +932,14 @@ textarea {
   margin-top: 5px;
   overflow-wrap: anywhere;
 }
+.entry .edit-rating {
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  background: #edf4ed;
+  border-radius: 10px;
+  font-size: 0.87rem;
+}
 .empty {
   min-height: 175px;
   gap: 10px;

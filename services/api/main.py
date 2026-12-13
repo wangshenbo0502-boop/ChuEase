@@ -403,10 +403,15 @@ def timeline(client: Auth, date: date, timezone: str = "Asia/Shanghai"):
         items.append({"id": row["id"], "type": "observation", "at": iso(row["at"]),
                       "observation": json.loads(row["body"])})
     for row in client.db.execute(
-        "SELECT * FROM sessions WHERE profile_id=? AND created>=? AND created<?", bounds,
+        "SELECT s.*,f.rating AS current_rating FROM sessions s "
+        "LEFT JOIN feedback f ON f.session_id=s.id AND f.rating!='skipped' "
+        "WHERE s.profile_id=? AND s.created>=? AND s.created<?", bounds,
     ):
-        items.append({"type": "session", "at": iso(row["created"]), "id": row["id"], "session_id": row["id"],
-                      "plan_id": row["plan_id"], "state": row["state"], "elapsed_ms": row["elapsed_ms"]})
+        item = {"type": "session", "at": iso(row["created"]), "id": row["id"], "session_id": row["id"],
+                "plan_id": row["plan_id"], "state": row["state"], "elapsed_ms": row["elapsed_ms"]}
+        if row["current_rating"]:
+            item["current_rating"] = row["current_rating"]
+        items.append(item)
     for row in client.db.execute(
         "SELECT f.*,s.plan_id FROM feedback f JOIN sessions s ON f.session_id=s.id "
         "WHERE s.profile_id=? AND f.at>=? AND f.at<? AND rating!='skipped'", bounds,

@@ -195,6 +195,20 @@ class ApiTests(unittest.TestCase):
         paused = self.pc.get("/v1/sessions/active").json()
         self.assertEqual((paused["state"], paused["elapsed_ms"]), ("paused", 45000))
 
+    def test_edit_feedback_across_dates(self):
+        done = self.command(self.command(self.create(), "start"), "stop")
+        yesterday = datetime.now(UTC) - timedelta(days=1)
+        with transaction(write=True) as db:
+            db.execute("UPDATE sessions SET created=? WHERE id=?", (yesterday.timestamp(), done["id"]))
+        params = {"date": yesterday.date().isoformat(), "timezone": "UTC"}
+        for rating in ["neutral", "better", "skipped"]:
+            self.write(f"/sessions/{done['id']}/feedback", {"rating": rating}, method="PUT")
+            items = self.pc.get("/v1/timeline", params=params).json()
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0]["type"], "session")
+            self.assertNotIn("rating", items[0])
+            self.assertEqual(items[0].get("current_rating"), None if rating == "skipped" else rating)
+
     def test_concurrent_browser_startup_and_single_active_session(self):
         paths = ["/v1/preferences", "/v1/insights", "/v1/sessions/active", "/v1/me"] * 4
         with ThreadPoolExecutor(max_workers=8) as pool:

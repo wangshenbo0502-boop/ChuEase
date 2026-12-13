@@ -6,6 +6,7 @@ import {
   type Insights,
   type Observation,
   type Plan,
+  type Rating,
   day,
   lessons,
   ratings,
@@ -129,7 +130,7 @@ export function RecentSignals() {
     </details>
   )
 }
-export function Entries({ items }: { items: Entry[] }) {
+export function Entries({ items, edit }: { items: Entry[]; edit?: (item: Entry) => void }) {
   if (!items.length)
     return (
       <div className="empty">
@@ -156,11 +157,50 @@ export function Entries({ items }: { items: Entry[] }) {
                   {sub}
                 </small>
                 {item.observation && <small>{windowLabel(item.observation)}</small>}
+                {edit && item.type === 'session' && item.session_id &&
+                  (item.state === 'completed' || item.state === 'stopped') && (
+                    <button className="text-button edit-rating" onClick={() => edit(item)}>
+                      {item.current_rating ? '修改自评 · ' + ratings[item.current_rating] : '补充自评'}
+                    </button>
+                  )}
               </div>
             </div>
           )
         })}
     </div>
+  )
+}
+function EditRating({ item, close, saved }: { item: Entry; close: () => void; saved: () => void }) {
+  const [value, setValue] = useState<Rating | undefined>(item.current_rating)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function save() {
+    if (!value || !item.session_id) return
+    setBusy(true)
+    try {
+      await request('/sessions/' + item.session_id + '/feedback', 'PUT', { rating: value })
+      saved()
+    } catch (e) {
+      setBusy(false)
+      setError(describe(e))
+    }
+  }
+  return (
+    <Dialog title={item.current_rating ? '修改自评' : '补充自评'} close={busy ? undefined : close}>
+      <p>{(item.plan_id && lessons[item.plan_id]?.title) || '轻养练习（旧版）'} · {stamp.format(new Date(item.at))}</p>
+      <div className="rows">
+        {(Object.keys(ratings) as Rating[]).map((rating) => (
+          <button key={rating} className="selector" aria-pressed={value === rating}
+            disabled={busy} onClick={() => setValue(rating)}>
+            {rating === 'skipped' ? '不保留自评' : ratings[rating]}
+          </button>
+        ))}
+      </div>
+      <p className="note">每次练习只保留一份自评。修改后，自评显示在保存当天，练习日期和时长不变。</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary full" disabled={busy || !value || value === item.current_rating}
+        onClick={save}>保存自评</button>
+    </Dialog>
   )
 }
 export function Records({
@@ -179,6 +219,7 @@ export function Records({
   const [date, setDate] = useState(day())
   const [items, setItems] = useState<Entry[]>()
   const [timelineError, setTimelineError] = useState('')
+  const [editing, setEditing] = useState<Entry>()
   const [show, setShow] = useState(false)
   const [kind, setKind] = useState<Observation['kind']>('sleep_min')
   const [value, setValue] = useState('')
@@ -302,12 +343,22 @@ export function Records({
         ) : items ? (
           <>
             {!demo && <HealthSummary items={items} />}
-            <Entries items={items} />
+            <Entries items={items} edit={setEditing} />
           </>
         ) : (
           <p role="status">{date ? '正在读取时间线…' : '请选择日期'}</p>
         )}
       </section>
+      {editing && (
+        <EditRating
+          item={editing}
+          close={() => setEditing(undefined)}
+          saved={() => {
+            setEditing(undefined)
+            setRevision((v) => v + 1)
+          }}
+        />
+      )}
       {show && (
         <Dialog title={demo ? '模拟健康摘要' : '记录近 24 小时摘要'} close={() => setShow(false)}>
           <form
