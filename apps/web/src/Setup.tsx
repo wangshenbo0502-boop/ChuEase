@@ -3,7 +3,7 @@ import { Check, ChevronRight, MessageCircle, Volume2, VolumeX } from 'lucide-rea
 import { describe, request } from './api'
 import { Dialog } from './ui'
 import { RecentSignals } from './Records'
-import { lessons, moods, type Plan, type Recommendation, type Session } from './model'
+import { clock, lessons, moods, stages, type Plan, type Recommendation, type Session } from './model'
 
 type Props = {
   plan?: Plan
@@ -111,7 +111,25 @@ export function Setup({ plan, initial, close, started }: Props) {
           <img className="detail-img" alt="" src={selected.image} />
           <h3>{selected.name} · 3 分钟</h3>
           <p>{choice?.reason ?? selected.description}</p>
-          <p className="note">坐在稳固的椅子上，量力而行。出现疼痛、头晕等不适请立即停止。</p>
+          <details className="outline">
+            <summary>预览五段{selected.route === 'any' ? '休息' : '练习'}</summary>
+            <ol>
+              {selected.steps.map(([title, detail], index) => (
+                <li key={title}>
+                  <time>{clock(stages[index])}</time>
+                  <div>
+                    <b>{title}</b>
+                    <p>{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <small>预览不计时，开始后可随时暂停或结束。</small>
+          </details>
+          <p className="note">
+            {selected.route === 'any' ? '选一个有支撑的舒服姿势。' : '坐在稳固的椅子上，量力而行。'}
+            出现疼痛、头晕等不适请立即停止。
+          </p>
           {soundSwitch()}
           <button className="primary full" disabled={busy || !choice} onClick={start}>
             开始练习

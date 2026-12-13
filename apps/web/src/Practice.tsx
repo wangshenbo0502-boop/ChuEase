@@ -397,6 +397,10 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
           <h2>{headline}</h2>
           <p>{detail}</p>
         </div>
+        <div className="stage-next">
+          <span>本段还剩 {Math.ceil((stages[stage + 1] ?? 180) - ms / 1000)} 秒</span>
+          <span>{lesson.steps[stage + 1] ? '接下来 · ' + lesson.steps[stage + 1][0] : '最后一段'}</span>
+        </div>
         <div className="actions">
           <button
             className="primary"

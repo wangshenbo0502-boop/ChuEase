@@ -344,6 +344,12 @@ function App() {
           <a className="external" target="_blank" rel="noreferrer" href={lessons[story].href}>
             阅读出处 · {lessons[story].source}
           </a>
+          <h4>校园改编 · {lessons[story].name}</h4>
+          <p>{lessons[story].adaptation}</p>
+          <details className="signals">
+            <summary>{lessons[story].question}</summary>
+            <p>{lessons[story].answer}</p>
+          </details>
           <div className="media">
             <Media plan={story} />
           </div>

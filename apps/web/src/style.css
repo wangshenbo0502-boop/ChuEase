@@ -508,6 +508,65 @@ dialog h3 {
   border-radius: 15px;
   margin-bottom: 21px;
 }
+.outline {
+  padding: 13px 0;
+  color: var(--green);
+  border-block: 1px solid var(--line);
+}
+.outline summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.outline ol {
+  margin: 18px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.outline li {
+  display: grid;
+  grid-template-columns: 4.25rem 1fr;
+}
+.outline time {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.outline li div {
+  position: relative;
+  padding: 0 0 16px 18px;
+  border-left: 1px solid #b7ccbf;
+}
+.outline li div::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.outline li:last-child div {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.outline p {
+  margin: 5px 0 0;
+  font-size: 0.91rem;
+}
+.stage-next {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 10px auto 20px;
+  font-variant-numeric: tabular-nums;
+}
+.stage-next span:first-child {
+  color: var(--green);
+}
 .note {
   background: #f3f6ef;
   border-radius: 12px;

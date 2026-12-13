@@ -146,8 +146,13 @@ async function routes() {
       await pc.locator('.lesson', { hasText: title }).click()
     }
     await pc.locator('.detail', { hasText: reason }).waitFor()
+    await pc.locator('.outline summary').click()
+    assert.deepEqual(await pc.locator('.outline li b').allTextContents(),
+      cues.lessons[plan].map(([title]) => title))
+    assert.equal(await active(pc), null)
     await click(pc, '开始练习')
     await visible(pc, cues.lessons[plan][0][0])
+    await visible(pc, '接下来 · ' + cues.lessons[plan][1][0])
     assert.equal(await button(pc, '掌部预览').count(), plan === 'chu_rhythm' ? 1 : 0)
     await handoff(pc, phone, plan, 0)
     await click(phone, '结束')
@@ -323,6 +328,9 @@ async function cultureAndMedia() {
     await page.locator('.lesson', { hasText: title }).click()
     await response
     await page.locator('dialog p', { hasText: text }).waitFor()
+    await page.getByText(/校园改编 ·/).waitFor()
+    await page.locator('dialog summary').click()
+    await page.locator('dialog details p').waitFor()
     assert.ok((await page.locator('dialog a').getAttribute('href')).endsWith(path))
     await visible(page, '白模演示待导入')
     await click(page, '关闭')
