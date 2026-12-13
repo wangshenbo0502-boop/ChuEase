@@ -1,9 +1,11 @@
 """Exercise the ASGI app with isolated databases and independent device cookies."""
+import json
 import os
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -77,6 +79,53 @@ class ApiTests(unittest.TestCase):
                    status=403)
         self.assertEqual(self.recommend(utterance="我没有头晕，是室友头晕")["decision"], "clarify")
         self.assertEqual(self.recommend(skip=True)["decision"], "skip")
+
+    def test_contract_and_shared_steps(self):
+        root = Path(__file__).resolve().parents[2]
+        contract = json.loads((root / "开发文档/openapi.json").read_text(encoding="utf-8"))
+        expected = {("/v1" + path, method) for path, ops in contract["paths"].items() for method in ops}
+        actual = {(path.replace("{session_id}", "{id}"), method)
+                  for path, ops in app.openapi()["paths"].items() for method in ops}
+        self.assertEqual(actual, expected)
+        cues = json.loads((root / "services/coach/cues.json").read_text(encoding="utf-8"))
+        self.assertEqual(cues["stages"], [0, 20, 60, 100, 150])
+        for plan, action in [("chu_rhythm", "画小圈"), ("taiji_cloud", "向左划弧"),
+                             ("baduanjin_lift", "缓落"), ("quiet_rest", "安静"), ("unwind", "留白")]:
+            steps = cues["lessons"][plan]
+            self.assertEqual(len(steps), 5)
+            self.assertTrue(all(title and text for title, text in steps))
+            self.assertIn(action, steps[2][0])
+
+    def test_session_retry_and_actual_plan_attribution(self):
+        rec = self.recommend(route="chu")
+        data = {"recommendation_id": rec["id"], "plan_id": "taiji_cloud", "mode": "silent"}
+        ready = self.write("/sessions", data, key="start-once", status=201)
+        self.assertEqual(self.write("/sessions", data, key="start-once", status=201), ready)
+        self.write("/sessions", data | {"plan_id": "chu_rhythm"}, key="start-once", status=409)
+        self.assertEqual(self.pc.get("/v1/insights").json()["sessions"], 0)
+        paused = self.command(self.command(ready, "start"), "pause")
+        self.command(ready, "resume", status=409)
+        self.command(paused, "stop")
+        path = f"/sessions/{ready['id']}/feedback"
+        self.write(path, {"rating": "better"}, method="PUT")
+        self.write(path, {"rating": "skipped"}, method="PUT")
+        stats = self.pc.get("/v1/insights").json()
+        self.assertEqual(stats["by_plan"], {"taiji_cloud": 1})
+        self.assertEqual(stats["positive_7d"], 0)
+        rows = self.pc.get("/v1/timeline", params={"date": ready["server_time"][:10], "timezone": "UTC"})
+        self.assertEqual([(row["type"], row["plan_id"]) for row in rows.json()], [("session", "taiji_cloud")])
+
+    def test_stopping_each_route_prevents_resume_and_feedback(self):
+        for plan in ("chu_rhythm", "taiji_cloud", "baduanjin_lift"):
+            with self.subTest(plan=plan):
+                running = self.command(self.create(plan), "start")
+                final = self.command(running, "risk_stop")
+                self.assertEqual(final["state"], "safety_stopped")
+                self.assertEqual(self.command(running, "resume")["state"], "safety_stopped")
+                self.write(f"/sessions/{running['id']}/feedback", {"rating": "better"},
+                           method="PUT", status=409)
+        self.assertEqual(self.recommend(utterance="室友说他头晕")["decision"], "clarify")
+        self.assertEqual(self.recommend(utterance="室友说他头晕", turn=2)["decision"], "stop")
 
     def test_pairing_handoff_risk_and_clear(self):
         phone, _ = self.register("mobile_web")
