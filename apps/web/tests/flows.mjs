@@ -167,6 +167,43 @@ async function routes() {
   log('T01、T05 三路线双端复盘通过')
 }
 
+async function reconnect() {
+  const page = await device(390)
+  await page.addInitScript(() => {
+    window.pulses = []
+    Object.defineProperty(navigator, 'vibrate', { value: (pattern) => {
+      window.pulses.push(pattern)
+      return true
+    } })
+  })
+  await page.reload()
+  await click(page, '轻养设置')
+  await page.getByLabel('跟练时震动提示').check()
+  await click(page, '保存设置')
+  await start(page, '杵针轻养')
+  await click(page, '静音')
+  await page.waitForTimeout(250)
+  assert.equal(await page.evaluate(() => window.pulses.filter(Boolean).length), 1)
+  await page.context().setOffline(true)
+  await visible(page, '重新同步')
+  assert.equal(await page.evaluate(() => window.pulses.at(-1)), 0)
+  await wait(10500)
+  await page.context().setOffline(false)
+  await visible(page, '继续练习')
+  const paused = await active(page)
+  assert.equal(paused.state, 'paused')
+  assert.equal(await page.evaluate(() => window.pulses.filter(Boolean).length), 1)
+  await page.reload()
+  await page.locator('.resume').click()
+  await visible(page, '继续练习')
+  assert.equal((await active(page)).elapsed_ms, paused.elapsed_ms)
+  await click(page, '继续练习')
+  await visible(page, '暂停')
+  await click(page, '结束')
+  await click(page, '跳过')
+  log('T12、T16 恢复后手动继续、刷新进度和震动调用通过')
+}
+
 async function offlineStop() {
   const [pc, phone] = await pair()
   await start(pc, '太极轻养')
@@ -351,7 +388,7 @@ async function reminders() {
 try {
   log('浏览器', browser.version())
   await routes()
-  await Promise.all([offlineStop(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders()])
+  await Promise.all([offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders()])
   if (process.argv.includes('--timed')) await Promise.all([timedChu(), timedTaiji(), timedLift()])
   assert.deepEqual(errors, [])
 } finally {

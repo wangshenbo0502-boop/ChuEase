@@ -117,9 +117,21 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
     [],
   )
   useEffect(() => {
-    if (!owner || !isActive(s)) silence()
+    if (!owner || !isActive(s) || s.state === 'paused') silence()
     if (s.state !== 'running') setMs(s.elapsed_ms)
   }, [s.state, owner, s.elapsed_ms])
+  useEffect(() => {
+    if (retry !== 'pause' || !owner || pendingStop(s.id)) return
+    if (s.state === 'paused') {
+      setRetry('')
+      setNotice('进度已同步，准备好后再继续。')
+      return
+    }
+    // A short outage can end before the server lease expires.
+    const confirmPause = () => void act('pause')
+    window.addEventListener('online', confirmPause)
+    return () => window.removeEventListener('online', confirmPause)
+  }, [s.id, s.state, owner, retry])
   async function act(action: string) {
     const stopping = action === 'stop' || action === 'risk_stop'
     const queued = pendingStop(s.id)
@@ -212,6 +224,7 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('offline', pause)
     window.addEventListener('pagehide', pause)
+    hidden()
     return () => {
       clearInterval(timer)
       clearInterval(heartbeat)
@@ -230,12 +243,16 @@ export function Practice({ session: s, user, prefs, update, close, transfer, sav
           setNotice('此设备无法播报中文，请查看字幕。')
         }
       })
-    if (prefs.haptics && !pulseCue()) setNotice('当前设备不支持震动，请按字幕节奏练习。')
     return () => {
       current = false
-      stopCues()
+      window.speechSynthesis?.cancel()
     }
-  }, [playing, stage, voice, prefs.haptics, calling])
+  }, [playing, stage, voice, calling])
+  useEffect(() => {
+    if (!playing || interrupted.current || !prefs.haptics) return
+    if (!pulseCue()) setNotice('当前设备不支持震动，请按字幕节奏练习。')
+    return () => { navigator.vibrate?.(0) }
+  }, [playing, stage, prefs.haptics])
   useEffect(() => {
     if (!playing || !listen) return
     return listenForStop(
