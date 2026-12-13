@@ -337,11 +337,11 @@ async function cultureAndMedia() {
   const page = await device(390)
   await page.getByRole('link', { name: '文化小馆', exact: true }).click()
   const stories = [
-    ['从点叩到运转', '七曜混元杵', '23825.html'],
-    ['云手为什么像云', '二十四式太极拳', 'c29134162/content.html'],
-    ['从八段锦的第一式说起', '两手托天理三焦', 'c20106840/content.html'],
+    ['从点叩到运转', '七曜混元杵', '杵与笔'],
+    ['云手为什么像云', '二十四式太极拳', '圆弧里看虚实'],
+    ['从八段锦的第一式说起', '两手托天理三焦', '宋人的图景'],
   ]
-  for (const [title, text, path] of stories) {
+  for (const [title, text, chapter] of stories) {
     const response = page.waitForResponse('**/media/manifest.json')
     await page.locator('.lesson', { hasText: title }).click()
     await response
@@ -349,7 +349,12 @@ async function cultureAndMedia() {
     await page.getByText(/校园改编 ·/).waitFor()
     await page.locator('dialog summary').click()
     await page.locator('dialog details p').waitFor()
-    assert.ok((await page.locator('dialog a').getAttribute('href')).endsWith(path))
+    assert.equal(await page.locator('dialog a').count(), 0)
+    await click(page, '细读')
+    await page.locator('dialog h3', { hasText: chapter }).waitFor()
+    assert.equal(await page.locator('.reading section').count(), 3)
+    await click(page, '简读')
+    assert.equal(await page.locator('.reading section').count(), 0)
     await visible(page, '白模演示待导入')
     await click(page, '关闭')
   }

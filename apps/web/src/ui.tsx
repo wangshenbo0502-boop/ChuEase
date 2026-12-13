@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowUpRight, Clock3, Play, X } from 'lucide-react'
+import { BookOpen, Clock3, Play, X } from 'lucide-react'
 import { lessons, routes, type Plan } from './model'
 
 export function Dialog({
@@ -69,10 +69,10 @@ export function Cards({ open, culture = false }: { open: (p: Plan) => void; cult
             <div className="caption">
               <div>
                 <h3>{culture ? l.origin : l.title}</h3>
-                <p>{culture ? l.source : l.name + ' · ' + l.cue}</p>
+                <p>{culture ? l.theme : l.name + ' · ' + l.cue}</p>
               </div>
               <span className="play">
-                {culture ? <ArrowUpRight size={20} /> : <Play size={17} fill="currentColor" />}
+                {culture ? <BookOpen size={20} /> : <Play size={17} fill="currentColor" />}
               </span>
             </div>
           </button>

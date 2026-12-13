@@ -326,16 +326,14 @@ main.wrap {
 }
 .text-button,
 .section-title a,
-.week a,
-.external {
+.week a {
   color: #355e50;
   font-size: 0.95rem;
   font-weight: 500;
 }
 .text-button:hover,
 .section-title a:hover,
-.week a:hover,
-.external:hover {
+.week a:hover {
   color: #9d5235;
 }
 .section-title {
@@ -500,6 +498,41 @@ dialog h4,
 }
 dialog h3 {
   font-size: 1.22rem;
+}
+.reading {
+  border-bottom: 1px solid #dce4d8;
+  padding-bottom: 20px;
+}
+.reading [role="group"] {
+  display: flex;
+  padding: 3px;
+  background: #edf1e9;
+  border-radius: 30px;
+}
+.reading button {
+  border-radius: 25px;
+  padding: 8px 14px;
+  font-size: .88rem;
+}
+.reading button[aria-pressed="true"] {
+  background: #275d4b;
+  color: white;
+}
+.reading h3 {
+  margin: 24px 0 0;
+  font-family: "Songti SC", SimSun, serif;
+}
+.reading h3 span {
+  margin-right: 10px;
+  color: #9d5235;
+  font: italic 1.05rem Georgia, serif;
+}
+.reading p {
+  line-height: 1.95;
+  color: #354b40;
+}
+.reading small {
+  line-height: 1.65;
 }
 .detail-img {
   height: auto;

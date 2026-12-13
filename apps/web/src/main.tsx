@@ -33,7 +33,7 @@ import { Records } from './Records'
 import { Setup } from './Setup'
 import { Practice, isActive, pendingStop, send } from './Practice'
 import { Focus } from './Focus'
-import { Media } from './Media'
+import { Culture } from './Culture'
 import './style.css'
 
 const navigation = [
@@ -332,31 +332,13 @@ function App() {
         )}
         {page === 3 && (
           <>
-            <HeaderText title="文化小馆" sub="从巴蜀杵针到太极、八段锦，认识三段校园练习的来处。" />
+            <HeaderText title="文化小馆" sub="读一件器物，看一式拳法，听一段导引歌诀。" />
             <Cards open={showStory} culture />
           </>
         )}
       </main>
       {modal === 'story' && story && (
-        <Dialog title={lessons[story].origin} close={close}>
-          <img alt="" className="detail-img" src={lessons[story].image} />
-          <p>{lessons[story].story}</p>
-          <a className="external" target="_blank" rel="noreferrer" href={lessons[story].href}>
-            阅读出处 · {lessons[story].source}
-          </a>
-          <h4>校园改编 · {lessons[story].name}</h4>
-          <p>{lessons[story].adaptation}</p>
-          <details className="signals">
-            <summary>{lessons[story].question}</summary>
-            <p>{lessons[story].answer}</p>
-          </details>
-          <div className="media">
-            <Media plan={story} />
-          </div>
-          <button className="primary full" onClick={() => setup(story)}>
-            体验{lessons[story].name}
-          </button>
-        </Dialog>
+        <Culture plan={story} close={close} start={() => setup(story)} />
       )}
       {modal === 'rest' && (
         <Dialog title="安静休息" close={close}>
