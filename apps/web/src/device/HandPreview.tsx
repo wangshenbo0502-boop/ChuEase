@@ -55,6 +55,7 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
   const [message, setMessage] = useState('正在准备本机手部定位…')
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [streaming, setStreaming] = useState(false)
 
   useEffect(() => {
     const video = videoRef.current!
@@ -70,6 +71,7 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
     let validCount = 0
     let prior: Circle | null = null
     let timeout: number | undefined
+    let lastResult = 0
 
     function clearCircle() {
       if (prior) drawCircle(canvas, null)
@@ -90,6 +92,7 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
     function fail(reason: string) {
       if (stopped) return
       dispose()
+      setStreaming(false)
       setMessage(reason)
       setFailed(true)
     }
@@ -97,6 +100,7 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
     function render(data: Prediction) {
       pending = false
       const now = performance.now()
+      lastResult = now
       const points = data.landmarks
       const fresh = now - data.timestamp < 250 && data.timestamp > lastGeometryChange
       const circle = fresh && points.length === 1 ? handCircle(points[0], video) : null
@@ -106,6 +110,7 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
         else if (now - lastValid >= 1000) setMessage('把一只手放回画面，掌心朝向镜头。')
         return
       }
+      if (data.timestamp - lastValid >= 250) clearCircle()
       lastValid = data.timestamp
       validCount += 1
       if (validCount < 3) return
@@ -120,8 +125,14 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
 
     function tick(now: number) {
       if (stopped) return
-      if (prior && now - lastValid >= 250) clearCircle()
-      if (now - lastValid >= 1000 && pending) setMessage('请把一只手放入画面。')
+      if (validCount && now - lastValid >= 250) {
+        clearCircle()
+        setMessage('请把一只手放入画面。')
+      }
+      if (now - lastResult > 5000) {
+        fail('手部定位暂时没有响应，相机已关闭。可重试或继续看字幕。')
+        return
+      }
       if (!pending && now - previousFrame >= 1000 / 12 && video.readyState >= 2) {
         pending = true
         previousFrame = now
@@ -150,7 +161,8 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
         if (data.type === 'result') return render(data)
         if (data.type !== 'ready') return fail('手部模型不可用，请检查资源或稍后重试。')
         window.clearTimeout(timeout)
-        setMessage('请允许摄像头权限，画面只在本机处理。')
+        setMessage('等待相机授权，仅在本机处理画面。')
+        timeout = window.setTimeout(() => fail('相机开启超时，请检查权限后重试。'), 15000)
         try {
           const source = await navigator.mediaDevices.getUserMedia({
             audio: false,
@@ -165,6 +177,9 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
           video.srcObject = source
           await video.play()
           if (stopped) return
+          window.clearTimeout(timeout)
+          lastResult = performance.now()
+          setStreaming(true)
           setMessage('请将一只手摊开，掌心朝向镜头。')
           frame = requestAnimationFrame(tick)
         } catch {
@@ -173,37 +188,43 @@ export function HandPreview({ onClose }: { onClose?: () => void }) {
       }
     }
 
-    const resized = () => { lastGeometryChange = performance.now(); clearCircle() }
+    const resized = () => {
+      lastGeometryChange = performance.now()
+      if (validCount) setMessage('画面尺寸已变化，请重新对准掌心。')
+      clearCircle()
+    }
     const hidden = () => {
       if (document.hidden) fail('页面已切至后台，相机已关闭。')
     }
     const observer = new ResizeObserver(resized)
     observer.observe(video)
+    video.addEventListener('resize', resized)
     document.addEventListener('visibilitychange', hidden)
     launch().catch(() => fail('当前浏览器无法启动手部定位。'))
     return () => {
       observer.disconnect()
+      video.removeEventListener('resize', resized)
       document.removeEventListener('visibilitychange', hidden)
       dispose()
     }
   }, [attempt])
 
   return (
-    <section aria-label="手部参考区" style={{ width: '100%', margin: '0 auto', maxWidth: '30rem' }}>
-      <div hidden={failed} style={{ position: 'relative', aspectRatio: '4 / 3', overflow: 'hidden', borderRadius: 16, transform: 'scaleX(-1)', background: '#1c3430' }}>
-        <video muted playsInline ref={videoRef} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }} />
-        <canvas ref={canvasRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-      </div>
-      <p role="status">{message}</p>
-      <small>摄像头画面只在本机处理，关闭预览即停止采集。</small>
-      <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
-        {failed && <button type="button" onClick={() => {
+    <section aria-label="手部参考区" className="hand-preview">
+      <div className="preview-bar">
+        <small>{streaming ? '相机开启 · 仅本机处理' : '掌部预览'}</small>
+        {failed && <button className="text-button" type="button" onClick={() => {
           setFailed(false)
           setMessage('正在重新加载…')
           setAttempt(n => n + 1)
         }}>重试</button>}
-        {onClose && <button type="button" onClick={onClose}>关闭预览</button>}
+        {onClose && <button className="text-button" type="button" onClick={onClose}>关闭预览</button>}
       </div>
+      <div hidden={!streaming} className="preview-frame">
+        <video muted playsInline ref={videoRef} />
+        <canvas ref={canvasRef} aria-hidden />
+      </div>
+      <p role="status">{message}</p>
     </section>
   )
 }

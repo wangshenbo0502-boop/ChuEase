@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { preview } from './preview.mjs'
 import cues from '../../../services/coach/cues.json' with { type: 'json' }
 
 // Use a separate local API and fresh device cookies. Never read a user's browser profile.
@@ -388,7 +389,10 @@ async function reminders() {
 try {
   log('浏览器', browser.version())
   await routes()
-  await Promise.all([offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders()])
+  await Promise.all([
+    offlineStop(), reconnect(), deniedMedia(), restAndSources(), cultureAndMedia(), reminders(),
+    device(390).then(preview),
+  ])
   if (process.argv.includes('--timed')) await Promise.all([timedChu(), timedTaiji(), timedLift()])
   assert.deepEqual(errors, [])
 } finally {

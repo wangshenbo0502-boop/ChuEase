@@ -704,6 +704,59 @@ textarea {
   max-width: 395px;
   margin: 9px auto 10px;
 }
+.practice > .danger {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: #fff4ec;
+  border: 1px solid #ecd1c1;
+  border-radius: 14px;
+  padding: 0 16px;
+}
+.hand-preview {
+  margin: 12px auto;
+  max-width: 25rem;
+  padding: 0 12px 8px;
+  border-radius: 16px;
+  background: #eef3ed;
+}
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.preview-bar small {
+  margin-right: auto;
+}
+.preview-frame {
+  position: relative;
+  width: min(100%, 38dvh);
+  aspect-ratio: 4 / 3;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 12px;
+  transform: scaleX(-1);
+  background: #1c3430;
+}
+.preview-frame video,
+.preview-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hand-preview p {
+  font-size: 0.9rem;
+  margin: 4px auto;
+}
+.practice:has(.hand-preview) .time-left {
+  font-size: 2.65rem;
+}
+.practice:has(.hand-preview) .segments {
+  margin: 8px auto 12px;
+}
 .actions {
   justify-content: center;
   gap: 13px;
